@@ -199,3 +199,10 @@
 .prose .gt_table, .prose .gt_table * { background-color: transparent !important; }
 .prose .gt_table { color: var(--color-ink) !important; font-family: var(--font-mono) !important; }
 .prose .gt_table img { filter: none; }
+
+/* Math (KaTeX): long equations scroll sideways on phones instead of getting cut off. */
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.25rem 0;
+}
