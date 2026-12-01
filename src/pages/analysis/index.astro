@@ -9,11 +9,11 @@ import { byNewest, shown, typeLabel } from "../../data/site";
 const posts = (await getCollection("analysis", (p) => shown.analysis.includes(p.id))).sort(byNewest);
 const filters = [["all", "All"], ...Object.entries(typeLabel)];
 ---
-<Base title="Analysis" description="Sports analytics by Joel Winner: quick hits after big games, fuller takes and deep dives.">
+<Base title="Analysis" description="Sports analytics by Joel Winner: sports questions I couldn't stop thinking about.">
   <PageHeader
-    kicker="Analysis"
-    title="The work behind the posts"
-    intro="Quick hits filed the night of a game, fuller takes during the season, and deep dives when a question needs a real model."
+    kicker="Sports analytics"
+    title="Analysis"
+    intro="Sports questions I couldn't stop thinking about."
   />
   <div class="mx-auto max-w-6xl px-6">
     <div role="group" aria-label="Filter by type" class="kicker flex flex-wrap gap-2 border-b border-ink pb-4">
