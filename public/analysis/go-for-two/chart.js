@@ -78,7 +78,7 @@
     $('[data-out="o"]').textContent = pct(o, 0);
     $('[data-out="p"]').textContent = pct(p, 0);
 
-    const W = 640, H = 330, m = { l: 46, r: 178, t: 14, b: 38 };
+    const W = 640, H = 330, m = { l: 62, r: 178, t: 14, b: 38 };
     const x = (v) => m.l + ((v - X0) / (X1 - X0)) * (W - m.l - m.r);
     const y = (v) => m.t + ((1 - v) / 0.9) * (H - m.t - m.b); // y axis 10% to 100%
     let g = "";
@@ -87,6 +87,7 @@
     for (let t = 0.2; t <= 0.8001; t += 0.1)
       g += `<text x="${x(t)}" y="${H - 20}" font-size="11" text-anchor="middle" fill="#6e604c">${Math.round(t * 100)}%</text>`;
     g += `<text x="${(m.l + W - m.r) / 2}" y="${H - 3}" font-size="11" text-anchor="middle" fill="#6e604c">two-point conversion rate</text>`;
+    g += `<text transform="translate(13 ${(m.t + H - m.b) / 2}) rotate(-90)" font-size="11" text-anchor="middle" fill="#6e604c">win probability</text>`;
 
     const be = crossing(C, A, k, o);
     if (be !== null && be > X0)
@@ -125,7 +126,7 @@
   function pointer(e) {
     const svg = $("[data-chart] svg");
     if (!svg) return;
-    const r = svg.getBoundingClientRect(), W = 640, l = 46, rr = 178;
+    const r = svg.getBoundingClientRect(), W = 640, l = 62, rr = 178;
     const vx = ((e.clientX - r.left) / r.width) * W;
     const v = Math.min(X1, Math.max(X0, X0 + ((vx - l) / (W - l - rr)) * (X1 - X0)));
     $('[data-in="p"]').value = v.toFixed(2);
