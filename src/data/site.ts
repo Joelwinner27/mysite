@@ -19,7 +19,7 @@ export const site = {
 // What the site lists while it's being rebuilt. Everything else stays published at its own URL
 // (so old links still work) but doesn't show up in any list; add an id here to bring it back.
 export const shown = {
-  analysis: ["football-states", "march-madness-analysis", "mlb_park_factors_analysis"],
+  analysis: ["go-for-two", "football-states", "march-madness-analysis", "mlb_park_factors_analysis"],
   projects: ["pi-scoreboard"],
 };
 
