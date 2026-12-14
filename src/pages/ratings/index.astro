@@ -1,9 +1,11 @@
 ---
-// NFL power ratings. The numbers come from src/data/ratings/nfl.json, which a Raspberry Pi
-// rewrites each morning (ratings.py in the PowerRatings project) and pushes; Netlify rebuilds.
+// Power ratings: NFL and the College Football Playoff. The numbers come from
+// src/data/ratings/nfl.json and cfb.json, which a Raspberry Pi rewrites each morning
+// (ratings.py and cfb.py in the PowerRatings project) and pushes; Netlify rebuilds.
 import Base from "../../layouts/Base.astro";
 import PageHeader from "../../components/PageHeader.astro";
 import D from "../../data/ratings/nfl.json";
+import CJ from "../../data/ratings/cfb.json";
 
 type Game = (typeof D.upcoming)[number];
 
@@ -48,23 +50,70 @@ const exM = ex ? -ex.model : 0;
 const exFav = ex ? (exM >= 0 ? ex.home : ex.away) : "";
 const exDog = ex ? (exFav === ex.home ? ex.away : ex.home) : "";
 const exP = ex ? Math.round(Math.max(ex.home_wp, 1 - ex.home_wp) * 100) : 0;
+
+// ── college playoff ──
+const C = CJ as any;
+const CT: Record<string, any> = Object.fromEntries(C.teams.map((t: any) => [t.abbr, t]));
+const B = C.bracket;
+const pct = (p: number) => (p >= 0.995 ? ">99%" : p < 0.005 ? "<1%" : Math.round(p * 100) + "%");
+const p0 = (p: number) => Math.round(p * 100) + "%";
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
+const cUpdated = new Date(C.updated).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
+const latest = new Date(D.updated) > new Date(C.updated) ? updated : cUpdated;
+// lines from the higher seed's side: model_margin > 0 and vegas < 0 both mean the higher seed is favored
+const mLine = (c: any) => (Math.abs(c.model_margin) < 0.05 ? "PK" : c.model_margin > 0 ? `${c.hi} −${c.model_margin.toFixed(1)}` : `${c.lo} −${Math.abs(c.model_margin).toFixed(1)}`);
+const vLine = (c: any) => (c.vegas == null ? "—" : Math.abs(c.vegas) < 0.05 ? "PK" : c.vegas < 0 ? `${c.hi} −${Math.abs(c.vegas).toFixed(1)}` : `${c.lo} −${c.vegas.toFixed(1)}`);
+const edgeOf = (c: any) => (c.hi && c.vegas != null && c.state !== "post" ? Math.abs(-c.model_margin - c.vegas) : null);
+const winnerOf = (c: any) => (c.score ? Object.entries(c.score as Record<string, number>).sort((a, b) => b[1] - a[1])[0][0] : null);
+
+const rounds: Array<[string, any[]]> = [["first round", B.first], ["quarterfinals", B.qf], ["semifinals", B.semis], ["championship", [B.final]]];
+const open = rounds.flatMap(([r, cs]) => cs.filter((c) => c && c.date && c.state !== "post").map((c) => ({ r, c })))
+  .sort((a, b) => +new Date(a.c.date) - +new Date(b.c.date));
+const nextUp = open[0];
+const nextCount = nextUp ? open.filter((o) => o.r === nextUp.r).length : 0;
+const nextDays = nextUp ? [...new Set(open.filter((o) => o.r === nextUp.r).map((o) => day(o.c.date)))] : [];
+const champCard = B.final.state === "post" ? winnerOf(B.final) : null;
+const fav = C.teams.reduce((a: any, t: any) => (t.reach.title > a.reach.title ? t : a));
+const gaps = [...B.first, ...B.qf, ...B.semis, B.final].map((c: any) => ({ c, e: edgeOf(c) })).filter((x) => x.e != null).sort((a, b) => b.e - a.e);
+const gap = gaps[0];
+
+const shade = (p: number) => `background:rgb(35 28 20 / ${(p * 0.55).toFixed(2)});color:${p > 0.55 ? "var(--color-paper)" : "var(--color-ink)"}`;
+
+// worked example: a quarterfinal whose opponent isn't known yet (prefer one where the bye team isn't favored)
+const openQF = B.qf.filter((q: any) => !q.hi);
+const exQ = openQF.find((q: any) => q.fav !== q.team) || openQF[0];
+let qx: any = null;
+if (exQ) {
+  const g = B.first.find((f: any) => exQ.from.includes(f.hi));
+  const bye = exQ.team, opp = [g.hi, g.lo];
+  const reachP: Record<string, number> = { [g.hi]: g.p, [g.lo]: 1 - g.p };
+  const beat: Record<string, number> = Object.fromEntries(opp.map((o: string) => [o, phi((CT[bye].rating - CT[o].rating) / C.sigma)]));
+  const rows = [
+    { t: bye, how: opp.map((o: string) => `${p0(reachP[o])} × ${p0(beat[o])}`).join(" + "), p: opp.reduce((s: number, o: string) => s + reachP[o] * beat[o], 0) },
+    ...opp.map((o: string) => ({ t: o, how: `${p0(reachP[o])} to get there × ${p0(1 - beat[o])} to beat ${bye}`, p: reachP[o] * (1 - beat[o]) })),
+  ];
+  const best = rows.reduce((a, r) => (r.p > a.p ? r : a));
+  qx = { q: exQ, g, bye, opp, reachP, beat, rows, best };
+}
 ---
 <Base
-  title="NFL Power Ratings"
-  description="Least-squares power ratings for every NFL team, fit to every final score this season, with model lines and win chances for upcoming games. Updated each morning."
+  title="Power Ratings"
+  description="Least-squares power ratings for every NFL team and the College Football Playoff field, fit to every final score this season, with model lines, win chances and playoff odds. Updated each morning."
 >
   <PageHeader
-    kicker={`Power ratings · NFL ${D.season} · through ${through} · updated ${updated}`}
+    kicker={`Power ratings · updated ${latest}`}
     title="Who's actually good this year?"
-    intro="Every NFL team rated in points by a least-squares model fit to the final score of every game this season. The same ratings put a line on every game coming up. Updated each morning after games finish."
+    intro="Teams rated in points by a least-squares model fit to the final score of every game this season. The NFL tab puts a line on every game coming up; the college tab follows the 12-team playoff. Updated each morning after games finish."
   />
 
   <div class="mx-auto max-w-6xl px-6">
-    <div class="kicker flex gap-2 border-b border-ink pb-4">
-      <span class="border border-ink bg-ink px-3 py-1 text-paper">NFL</span>
-      <span class="border border-rule-light px-3 py-1 text-muted">College · coming soon</span>
+    <div class="tabs kicker" role="tablist">
+      <button role="tab" id="t-nfl" data-tab="nfl" aria-controls="p-nfl" aria-selected="true">NFL</button>
+      <button role="tab" id="t-cfb" data-tab="cfb" aria-controls="p-cfb" aria-selected="false">College Playoff</button>
     </div>
 
+    <div class="panel" id="p-nfl" role="tabpanel" aria-labelledby="t-nfl">
+    <p class="kicker dl">NFL {D.season} · through {through} · updated {updated}</p>
     <div class="box" data-reveal>
       <div><p class="kicker">Home field</p><p class="big">{fmt(D.hfa)}</p><p class="sub">points, fit from {D.games} games</p></div>
       <div><p class="kicker">No. 1</p><p class="big">{top.abbr} {fmt(top.rating)}</p><p class="sub">{top.name}, {top.record}</p></div>
@@ -260,11 +309,304 @@ const exP = ex ? Math.round(Math.max(ex.home_wp, 1 - ex.home_wp) * 100) : 0;
       )
     }
 
+    </div>
+
+    <div class="panel" id="p-cfb" role="tabpanel" aria-labelledby="t-cfb" data-off>
+      <p class="kicker dl">College Football Playoff {C.season}–{String(C.season + 1).slice(2)} · {C.games} games · updated {cUpdated}</p>
+      <div class="box">
+        {
+          champCard ? (
+            <div><p class="kicker">National champion</p><p class="big">{champCard}</p><p class="sub">{CT[champCard].name}, {CT[champCard].record}</p></div>
+          ) : (
+            <div><p class="kicker">Title favorite</p><p class="big">{fav.abbr} {pct(fav.reach.title)}</p><p class="sub">{fav.name}, {fav.record}</p></div>
+          )
+        }
+        <div>
+          <p class="kicker">Next up</p>
+          {nextUp ? (<><p class="big">{day(nextUp.c.date)}</p><p class="sub">{nextCount} {nextUp.r} {nextCount === 1 ? "game" : "games"}{nextDays.length > 1 ? `, ${nextDays[0]}–${nextDays.at(-1)!.split(" ")[1]}` : ""}</p></>) : (<><p class="big">Done</p><p class="sub">season complete</p></>)}
+        </div>
+        <div><p class="kicker">Home field</p><p class="big">{fmt(C.hfa)}</p><p class="sub">points, fit from {C.games} games</p></div>
+        <div>
+          <p class="kicker">Biggest gap vs. Vegas</p>
+          {gap ? (<><p class="big">{gap.e.toFixed(1)}</p><p class="sub">{gap.c.lo} vs. {gap.c.hi}: model {mLine(gap.c)}, Vegas {vLine(gap.c)}</p></>) : (<><p class="big">—</p><p class="sub">no open lines right now</p></>)}
+        </div>
+      </div>
+
+      <section>
+        <h2 class="sec">The bracket</h2>
+        <p class="kicker sec-k">Model line and win chance once a matchup is set · most likely team where it isn't</p>
+        <div class="bracket">
+          <p class="bh kicker">First round · campus sites</p>
+          <p class="bh kicker">Quarterfinals</p>
+          <p class="bh kicker">Semifinals</p>
+          <p class="bh kicker">Championship</p>
+          {
+            B.qf.map((q: any, i: number) => {
+              const f = B.first.find((x: any) => q.from.includes(x.hi));
+              const fw = winnerOf(f), qw = winnerOf(q);
+              return (
+                <>
+                  <div class="card" style={`grid-column:1;grid-row:${2 + i * 2} / span 2`}>
+                    <span class="when">{f.state === "post" ? "Final" : kick(f.date)} · at {f.site}</span>
+                    {[f.lo, f.hi].map((t: string) => (
+                      <div class={`tm ${fw && fw !== t ? "lost" : ""}`}>
+                        <span><span class="sd">{CT[t].seed}</span><b>{t}</b></span>
+                        <span class="pc">{f.score ? f.score[t] : (t === f.hi) === f.p >= 0.5 ? pct(t === f.hi ? f.p : 1 - f.p) : ""}</span>
+                      </div>
+                    ))}
+                    {f.state !== "post" && (
+                      <div class="ln">Model {mLine(f)} · Vegas {vLine(f)}{edgeOf(f) != null && <> · <span class={edgeOf(f)! >= 3 ? "hot" : ""}>edge {edgeOf(f)!.toFixed(1)}</span></>}</div>
+                    )}
+                  </div>
+                  <div class="card" style={`grid-column:2;grid-row:${2 + i * 2} / span 2`}>
+                    <span class="when">{q.state === "post" ? "Final" : day(q.date)} · {q.bowl}</span>
+                    {q.hi ? (
+                      <>
+                        {[q.lo, q.hi].map((t: string) => (
+                          <div class={`tm ${qw && qw !== t ? "lost" : ""}`}>
+                            <span><span class="sd">{CT[t].seed}</span><b>{t}</b></span>
+                            <span class="pc">{q.score ? q.score[t] : (t === q.hi) === q.p >= 0.5 ? pct(t === q.hi ? q.p : 1 - q.p) : ""}</span>
+                          </div>
+                        ))}
+                        {q.state !== "post" && <div class="ln">Model {mLine(q)} · Vegas {vLine(q)}</div>}
+                      </>
+                    ) : (
+                      <>
+                        <div class="tm"><span><span class="sd">{q.seed}</span><b>{q.team}</b></span></div>
+                        <div class="tm"><span class="pc">vs. {q.from[0]} / {q.from[1]} winner</span></div>
+                        <div class="ln">Most likely: <b>{q.fav}</b> {pct(q.fav_p)} to win it</div>
+                      </>
+                    )}
+                  </div>
+                </>
+              );
+            })
+          }
+          {
+            B.semis.map((m: any, i: number) => {
+              const w = winnerOf(m);
+              return (
+                <div class="card" style={`grid-column:3;grid-row:${2 + i * 4} / span 4`}>
+                  <span class="when">{m.state === "post" ? "Final" : m.date ? day(m.date) : ""} · {m.bowl}</span>
+                  {m.hi ? (
+                    <>
+                      {[m.lo, m.hi].map((t: string) => (
+                        <div class={`tm ${w && w !== t ? "lost" : ""}`}>
+                          <span><span class="sd">{CT[t].seed}</span><b>{t}</b></span>
+                          <span class="pc">{m.score ? m.score[t] : (t === m.hi) === m.p >= 0.5 ? pct(t === m.hi ? m.p : 1 - m.p) : ""}</span>
+                        </div>
+                      ))}
+                      {m.state !== "post" && <div class="ln">Model {mLine(m)} · Vegas {vLine(m)}</div>}
+                    </>
+                  ) : (
+                    <>
+                      <p class="kicker side">Seeds {m.seeds[0]}/{m.seeds[1]} side</p>
+                      <p class="fav">{m.fav}</p>
+                      <p class="pc">{pct(m.fav_p)} to reach the final</p>
+                    </>
+                  )}
+                </div>
+              );
+            })
+          }
+          <div class="card champ last" style="grid-column:4;grid-row:2 / span 8">
+            <span class="when">{B.final.state === "post" ? "Final" : B.final.date ? day(B.final.date) : ""} · National Championship</span>
+            {
+              champCard ? (
+                <>
+                  <p class="kicker side">National champion</p>
+                  <p class="fav">{champCard}</p>
+                  <p class="pc">{B.final.lo} {B.final.score[B.final.lo]}, {B.final.hi} {B.final.score[B.final.hi]}</p>
+                </>
+              ) : B.final.hi ? (
+                <>
+                  {[B.final.lo, B.final.hi].map((t: string) => (
+                    <div class="tm">
+                      <span><span class="sd">{CT[t].seed}</span><b>{t}</b></span>
+                      <span class="pc">{(t === B.final.hi) === B.final.p >= 0.5 ? pct(t === B.final.hi ? B.final.p : 1 - B.final.p) : ""}</span>
+                    </div>
+                  ))}
+                  <div class="ln">Model {mLine(B.final)} · Vegas {vLine(B.final)}</div>
+                </>
+              ) : (
+                <>
+                  <p class="kicker side">Most likely champion</p>
+                  <p class="fav">{B.final.fav}</p>
+                  <p class="pc">{pct(B.final.fav_p)} to win it all</p>
+                </>
+              )
+            }
+          </div>
+        </div>
+        <p class="legend">
+          First-round games are at the higher seed's stadium, so they include home field ({fmt(C.hfa)} pts). Every game after that is at a
+          neutral site. Seeds 1–4 have a bye. Where a matchup isn't set yet, the card shows the team most likely to win that game and its
+          chance to get there and win, counting every way the bracket can play out.{qx && <> <a href="#qfx" class="text-ink">How that works ↓</a></>}
+        </p>
+      </section>
+
+      {
+        qx && (
+          <section class="games" id="qfx">
+            <h2 class="sec">Picking a winner before the matchup is set</h2>
+            <p class="kicker sec-k">{qx.q.bowl} · {qx.bye} has a bye and waits for the {qx.g.lo}–{qx.g.hi} winner · neutral site</p>
+            <div class="steps">
+              <div class="step">
+                <p class="kicker sn">Step 1</p>
+                <h3>Who could {qx.bye} face?</h3>
+                <table class="rt mini">
+                  <tr><th>Team</th><th class="r">Rating</th><th class="r">Wins 1st round</th></tr>
+                  {qx.opp.map((o: string) => <tr><td class="team"><b>{o}</b></td><td class="r num">{fmt(CT[o].rating)}</td><td class="r num">{p0(qx.reachP[o])}</td></tr>)}
+                </table>
+                <p class="legend">{qx.g.lo} at {qx.g.hi}: {qx.g.hi}'s chance includes home field ({fmt(C.hfa)}).</p>
+              </div>
+              <div class="step">
+                <p class="kicker sn">Step 2</p>
+                <h3>{qx.bye}'s chance against each</h3>
+                <table class="rt mini">
+                  <tr><th>Matchup</th><th class="r">Margin</th><th class="r">{qx.bye} wins</th></tr>
+                  {qx.opp.map((o: string) => {
+                    const m = CT[qx.bye].rating - CT[o].rating;
+                    return <tr><td class="team"><b>{qx.bye}</b><span>vs.</span> <b class="ml">{o}</b></td><td class="r num">{m >= 0 ? qx.bye : o} by {Math.abs(m).toFixed(1)}</td><td class="r num">{p0(qx.beat[o])}</td></tr>;
+                  })}
+                </table>
+                <p class="legend">{qx.bye} {fmt(CT[qx.bye].rating)}. Neutral site, so the margin is just the ratings' difference; win chance from the bell curve (typical miss {C.sigma.toFixed(1)}).</p>
+              </div>
+              <div class="step">
+                <p class="kicker sn">Step 3</p>
+                <h3>Weight each by how likely it is</h3>
+                <table class="rt mini">
+                  <tr><th>Team</th><th>How</th><th class="r">Wins QF</th></tr>
+                  {qx.rows.map((r: any) => <tr class={r === qx.best ? "win" : ""}><td class="team"><b>{r.t}</b></td><td class="how">{r.how}</td><td class="r num">{p0(r.p)}</td></tr>)}
+                </table>
+                <p class="legend">
+                  {qx.best.t === qx.bye
+                    ? `${qx.bye} is the favorite either way it goes. The three add up to 100%.`
+                    : `${qx.best.t} is more likely than ${qx.bye} to win this quarterfinal: it has to get through the first round, but it's rated ${(CT[qx.best.t].rating - CT[qx.bye].rating).toFixed(1)} points better. The three add up to 100%.`}
+                </p>
+              </div>
+            </div>
+            <p class="legend">
+              The semifinals and title odds work the same way, just with more branches: every team that could come out of the other side,
+              each weighted by its chance to get there. Once a game is played the unknowns drop away, and the card shows one matchup with the
+              model and Vegas lines, like the first round.
+            </p>
+          </section>
+        )
+      }
+
+      <div class="cols games">
+        <section>
+          <h2 class="sec">The field</h2>
+          <p class="kicker sec-k">Chance to reach each round</p>
+          <table class="rt">
+            <thead>
+              <tr><th>Seed</th><th>Team</th><th class="hide-sm">Record</th><th class="r">Rating</th><th class="r hide-sm">FBS rank</th><th class="r">Quarters</th><th class="r">Semis</th><th class="r">Final</th><th class="r">Title</th></tr>
+            </thead>
+            <tbody>
+              {
+                C.teams.map((t: any) => (
+                  <tr class={t.out ? "out" : ""}>
+                    <td class="rk">{t.seed}</td>
+                    <td class="team"><b>{t.abbr}</b><span>{t.name}</span></td>
+                    <td class="rec hide-sm">{t.record}</td>
+                    <td class="r num">{fmt(t.rating)}</td>
+                    <td class="r rec hide-sm">{t.nat_rank}</td>
+                    <td class="r odds">{t.bye ? <span class="bye">bye</span> : <span style={shade(t.reach.qf)}>{pct(t.reach.qf)}</span>}</td>
+                    {["sf", "final", "title"].map((k) => <td class="r odds"><span style={shade(t.reach[k])}>{pct(t.reach[k])}</span></td>)}
+                  </tr>
+                ))
+              }
+            </tbody>
+          </table>
+          <p class="legend">
+            Rating = points better than an average FBS team. FBS rank = where the model puts the team among all {C.fbs_teams} FBS teams,
+            which can differ from its playoff seed: seeds come from the selection committee's rankings and conference titles.
+          </p>
+        </section>
+
+        <aside>
+          <p class="kicker text-press">How it works</p>
+          <h3>Same model, bigger league</h3>
+          <p class="drop">
+            The ratings come from the same least-squares model as the NFL tab, fit to all {C.games} games involving FBS teams this season.
+            FCS opponents count as one shared team: each plays only one or two FBS games, too few to rate on its own.
+          </p>
+          <h3 class="mt">Playoff odds</h3>
+          <p>Every possible playoff game gets a win chance from the two teams' ratings, using the same bell curve as the NFL tab (a typical college miss is {C.sigma.toFixed(1)} points).</p>
+          <p>The odds chain those win chances through the bracket. To reach the semis, a team has to win its first-round game, then beat whichever team comes out of the other side. The model adds up every way that can happen.</p>
+          <p class="fine">Scores from ESPN. Lines: DraftKings, via ESPN.</p>
+        </aside>
+      </div>
+    </div>
+
     <p class="kicker pi">Rebuilt every morning by a Raspberry Pi</p>
   </div>
 </Base>
 
+<script>
+  // Tabs: NFL / College Playoff. #college in the address opens the college tab.
+  // Without JavaScript both panels simply show, one after the other.
+  const tabs = document.querySelectorAll<HTMLButtonElement>("[role=tab]");
+  const show = (tab: string) => {
+    tabs.forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
+    document.querySelectorAll<HTMLElement>(".panel").forEach((p) => p.toggleAttribute("data-off", p.id !== `p-${tab}`));
+    document.querySelectorAll<HTMLElement>(".panel:not([data-off]) [data-reveal]").forEach((el) => el.classList.add("is-visible"));
+  };
+  tabs.forEach((b) =>
+    b.addEventListener("click", () => {
+      show(b.dataset.tab!);
+      history.replaceState(null, "", b.dataset.tab === "cfb" ? "#college" : location.pathname);
+    }),
+  );
+  const fromHash = () => show(location.hash === "#college" || location.hash === "#qfx" ? "cfb" : "nfl");
+  addEventListener("hashchange", fromHash);
+  fromHash();
+</script>
+
 <style>
+  .tabs { display: flex; gap: .5rem; padding-bottom: 1rem; border-bottom: 1px solid var(--color-ink); }
+  .tabs button { font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; border: 1px solid var(--color-ink); background: none; color: var(--color-ink); padding: .3rem .8rem; transition: background-color 300ms var(--ease-base); }
+  .tabs button:hover { background: var(--color-paper-dark); }
+  .tabs button[aria-selected="true"] { background: var(--color-ink); color: var(--color-paper); }
+  :global(.js) .panel[data-off] { display: none; }
+  .panel + .panel { margin-top: 4rem; }
+  :global(.js) .panel + .panel { margin-top: 0; }
+  .dl { color: var(--color-muted); margin-top: 1.25rem; }
+
+  /* bracket: 4 columns x 8 rows; each round's cards span twice the rows of the round before */
+  .bracket { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto repeat(8, minmax(3.4rem, auto)); column-gap: 1.75rem; row-gap: .4rem; margin-top: .5rem; }
+  .bh { color: var(--color-muted); border-bottom: 1px solid var(--color-ink); padding-bottom: .35rem; margin-bottom: .3rem; }
+  .card { position: relative; align-self: center; border: 1px solid var(--color-ink); background: var(--color-paper-light); padding: .5rem .6rem; }
+  .card::after { content: ""; position: absolute; right: -1.75rem; top: 50%; width: 1.75rem; border-top: 1px solid var(--color-rule); }
+  .card.last::after { display: none; }
+  .card .when { display: block; margin-bottom: .25rem; }
+  .card .tm { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; }
+  .card .tm b { font-family: var(--font-headline); font-weight: 600; text-transform: uppercase; letter-spacing: .02em; }
+  .card .tm.lost { opacity: .5; }
+  .card .sd { font-family: var(--font-mono); font-size: .7rem; color: var(--color-muted); margin-right: .35rem; }
+  .card .pc { font-family: var(--font-mono); font-size: .75rem; color: var(--color-ink-soft); }
+  .card .ln { font-family: var(--font-mono); font-size: .7rem; color: var(--color-muted); margin-top: .3rem; border-top: 1px dotted var(--color-rule-light); padding-top: .25rem; }
+  .card .ln .hot { color: var(--color-press); }
+  .card .side { color: var(--color-muted); }
+  .card .fav { font-family: var(--font-headline); font-weight: 600; font-size: 1.35rem; text-transform: uppercase; }
+  .card.champ { border-width: 3px; border-style: double; }
+  .card.champ .fav { font-size: 1.9rem; }
+
+  .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
+  .step { border-top: 3px double var(--color-ink); padding-top: .7rem; }
+  .step .sn { color: var(--color-press); }
+  .step h3 { font-family: var(--font-headline); font-weight: 600; text-transform: uppercase; font-size: 1.1rem; margin: .2rem 0 .6rem; }
+  .mini td, .mini th { padding: .35rem .4rem; font-size: .92rem; }
+  .mini .how { font-family: var(--font-mono); font-size: .72rem; color: var(--color-ink-soft); }
+  .mini tr.win td { font-weight: 600; }
+  .mini tr.win b { color: var(--color-press); }
+
+  .odds { font-family: var(--font-headline); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .odds span { display: inline-block; min-width: 3.2rem; text-align: right; padding: .1rem .35rem; }
+  .odds .bye { font-family: var(--font-mono); font-size: .7rem; color: var(--color-muted); }
+  .rt tr.out td { opacity: .45; }
+
   .box { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 3px double var(--color-ink); border-bottom: 3px double var(--color-ink); margin: 2rem 0 2.5rem; }
   .box > div { padding: 1rem 1.25rem; border-left: 1px dotted var(--color-rule); }
   .box > div:first-child { border-left: 0; }
@@ -323,5 +665,10 @@ const exP = ex ? Math.round(Math.max(ex.home_wp, 1 - ex.home_wp) * 100) : 0;
     .box > div { padding: .9rem .8rem; }
     .box .big { font-size: 1.8rem; white-space: nowrap; }
     .bar, .hide-sm { display: none; }
+    .bracket { grid-template-columns: 1fr; grid-template-rows: none; }
+    .bh { display: none; }
+    .card { grid-row: auto !important; grid-column: 1 !important; }
+    .card::after { display: none; }
+    .steps { grid-template-columns: 1fr; }
   }
 </style>
