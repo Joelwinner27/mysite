@@ -1,7 +1,7 @@
 {
  "league": "nfl",
  "season": 2026,
- "updated": "2026-12-14T00:12:22-0500",
+ "updated": "2026-12-14T00:44:25-0500",
  "through": {
   "stype": 2,
   "week": 13
@@ -469,7 +469,7 @@
    "away_name": "Dolphins",
    "model": -10.7,
    "home_wp": 0.818,
-   "vegas": -13.5
+   "vegas": -14.0
   },
   {
    "id": "401873131",
