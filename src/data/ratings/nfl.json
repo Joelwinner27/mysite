@@ -1,7 +1,7 @@
 {
  "league": "nfl",
  "season": 2026,
- "updated": "2026-12-14T00:44:25-0500",
+ "updated": "2026-12-14T06:02:01-0500",
  "through": {
   "stype": 2,
   "week": 13
@@ -567,7 +567,7 @@
    "away_name": "Jaguars",
    "model": 6.2,
    "home_wp": 0.299,
-   "vegas": 2.5
+   "vegas": 3.0
   },
   {
    "id": "401873135",
@@ -609,7 +609,7 @@
    "away_name": "Cowboys",
    "model": -7.2,
    "home_wp": 0.73,
-   "vegas": -5.5
+   "vegas": -4.5
   },
   {
    "id": "401873138",
@@ -637,7 +637,7 @@
    "away_name": "Patriots",
    "model": -5.4,
    "home_wp": 0.678,
-   "vegas": -10.0
+   "vegas": -10.5
   }
  ],
  "last_week": [
