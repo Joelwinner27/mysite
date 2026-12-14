@@ -1,0 +1,327 @@
+---
+// NFL power ratings. The numbers come from src/data/ratings/nfl.json, which a Raspberry Pi
+// rewrites each morning (ratings.py in the PowerRatings project) and pushes; Netlify rebuilds.
+import Base from "../../layouts/Base.astro";
+import PageHeader from "../../components/PageHeader.astro";
+import D from "../../data/ratings/nfl.json";
+
+type Game = (typeof D.upcoming)[number];
+
+const fmt = (v: number, d = 1) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(d);
+// a home line (negative = home favored) from the favorite's side: "SF −6.5"
+const line = (home: string, away: string, v: number | null) =>
+  v == null ? "—" : Math.abs(v) < 0.05 ? "PK" : v < 0 ? `${home} −${Math.abs(v).toFixed(1)}` : `${away} −${v.toFixed(1)}`;
+const by = (home: string, away: string, m: number) =>
+  Math.abs(m) < 0.05 ? "Even" : `${m > 0 ? home : away} by ${Math.abs(m).toFixed(Number.isInteger(m) ? 0 : 1)}`;
+const wkName = (st: number, w: number) => (st === 3 ? ["", "Wild card", "Divisional", "Conference", "", "Super Bowl"][w] : `Week ${w}`);
+const kick = (iso: string) =>
+  new Date(iso).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }) + " ET";
+// standard normal CDF (Abramowitz–Stegun)
+const phi = (z: number) => {
+  const t = 1 / (1 + (0.3275911 * Math.abs(z)) / Math.SQRT2);
+  const e = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp((-z * z) / 2);
+  return 0.5 * (1 + Math.sign(z) * e);
+};
+
+const through = wkName(D.through.stype, D.through.week);
+const updated = new Date(D.updated).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
+const top = D.ratings[0];
+
+const lw = D.last_week as Array<(typeof D.last_week)[number] & { ats?: boolean | null }>;
+const su = lw.filter((r) => r.su).length, suN = lw.filter((r) => r.su != null).length;
+const ats = lw.filter((r) => r.ats === true).length, atsN = lw.filter((r) => r.ats === true || r.ats === false).length;
+const mae = lw.length ? lw.reduce((s, r) => s + Math.abs(r.error), 0) / lw.length : 0;
+
+const maxR = Math.max(...D.ratings.map((r) => Math.abs(r.rating)));
+
+// upcoming games grouped by week
+const weeks: Array<{ name: string; games: Game[] }> = [];
+for (const g of D.upcoming) {
+  const name = wkName(g.stype, g.week);
+  if (weeks.at(-1)?.name !== name) weeks.push({ name, games: [] });
+  weeks.at(-1)!.games.push(g);
+}
+
+// worked win-chance example from the next game on the slate
+const ex = D.upcoming[0];
+const exM = ex ? -ex.model : 0;
+const exFav = ex ? (exM >= 0 ? ex.home : ex.away) : "";
+const exDog = ex ? (exFav === ex.home ? ex.away : ex.home) : "";
+const exP = ex ? Math.round(Math.max(ex.home_wp, 1 - ex.home_wp) * 100) : 0;
+---
+<Base
+  title="NFL Power Ratings"
+  description="Least-squares power ratings for every NFL team, fit to every final score this season, with model lines and win chances for upcoming games. Updated each morning."
+>
+  <PageHeader
+    kicker={`Power ratings · NFL ${D.season} · through ${through} · updated ${updated}`}
+    title="Who's actually good this year?"
+    intro="Every NFL team rated in points by a least-squares model fit to the final score of every game this season. The same ratings put a line on every game coming up. Updated each morning after games finish."
+  />
+
+  <div class="mx-auto max-w-6xl px-6">
+    <div class="kicker flex gap-2 border-b border-ink pb-4">
+      <span class="border border-ink bg-ink px-3 py-1 text-paper">NFL</span>
+      <span class="border border-rule-light px-3 py-1 text-muted">College · coming soon</span>
+    </div>
+
+    <div class="box" data-reveal>
+      <div><p class="kicker">Home field</p><p class="big">{fmt(D.hfa)}</p><p class="sub">points, fit from {D.games} games</p></div>
+      <div><p class="kicker">No. 1</p><p class="big">{top.abbr} {fmt(top.rating)}</p><p class="sub">{top.name}, {top.record}</p></div>
+      <div><p class="kicker">{through} winners</p><p class="big">{su}–{suN - su}</p><p class="sub">picked straight up</p></div>
+      <div><p class="kicker">vs. Vegas</p><p class="big">{ats}–{atsN - ats}</p><p class="sub">against the spread, {through}</p></div>
+    </div>
+
+    <div class="cols">
+      <section>
+        <h2 class="sec">The ratings</h2>
+        <p class="kicker sec-k">Points better than an average team on a neutral field</p>
+        <table class="rt">
+          <thead>
+            <tr><th>#</th><th></th><th>Team</th><th class="hide-sm">Record</th><th class="r">Rating</th><th class="bar"></th><th class="r hide-sm">SOS rank</th></tr>
+          </thead>
+          <tbody>
+            {
+              D.ratings.map((r) => {
+                const w = (Math.abs(r.rating) / maxR) * 50;
+                return (
+                  <tr>
+                    <td class="rk">{r.rank}</td>
+                    <td class="mv">
+                      {r.change > 0 ? <span class="up">▲{r.change}</span> : r.change < 0 ? <span class="down">▼{-r.change}</span> : <span class="flat">–</span>}
+                    </td>
+                    <td class="team"><b>{r.abbr}</b><span>{r.name}</span></td>
+                    <td class="rec hide-sm">{r.record}</td>
+                    <td class="r num">{fmt(r.rating)}</td>
+                    <td class="bar">
+                      <svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">
+                        <line x1="50" x2="50" y1="0" y2="10" stroke="#8b7d68" stroke-width=".6" />
+                        <rect x={r.rating >= 0 ? 50 : 50 - w} y="2" width={w} height="6" fill={r.rating >= 0 ? "#231c14" : "#a3322a"} />
+                      </svg>
+                    </td>
+                    <td class="r rec hide-sm">{r.sos_rank}</td>
+                  </tr>
+                );
+              })
+            }
+          </tbody>
+        </table>
+        <p class="legend">
+          SOS rank = strength of schedule: the average rating of the opponents a team has played so far, ranked 1 (toughest) to 32
+          (easiest). The ratings already account for who a team played; this column just shows how hard the road has been.
+        </p>
+      </section>
+
+      <aside>
+        <p class="kicker text-press">How it works</p>
+        <h3>One number per team</h3>
+        <p class="drop">A team's rating is how many points better (+) or worse (−) it is than an average NFL team. Two ratings give a predicted margin for any game:</p>
+        <div class="formula">margin = home field<br />&nbsp;&nbsp;+ home rating<br />&nbsp;&nbsp;− away rating</div>
+        <p>
+          To find the ratings, the model checks every game played so far. It takes the predicted margin, sees how far off it was from
+          the real one, and squares that miss. Squaring makes a 14-point miss count four times as much as a 7-point miss.
+        </p>
+        <p>
+          The ratings are the numbers that make the total of those squared misses as small as possible. That's what "least squares"
+          means. Home field is one more number found the same way. Neutral-site games get none.
+        </p>
+        <h3 class="mt">Win chance</h3>
+        <p>
+          The model's misses so far follow a bell curve, with a typical miss of {D.sigma.toFixed(1)} points. So a game's final margin is
+          treated as the predicted margin, give or take a miss of about that size. The win chance is the share of that curve that lands
+          on the favorite's side of zero.
+        </p>
+        <div class="formula">win chance = Φ(margin ÷ {D.sigma.toFixed(1)})</div>
+        {
+          ex && (
+            <p>
+              Example: the model has {exFav} by {Math.abs(exM).toFixed(1)} against {exDog}. {Math.abs(exM).toFixed(1)} ÷ {D.sigma.toFixed(1)} ={" "}
+              {(Math.abs(exM) / D.sigma).toFixed(2)} typical misses ahead, which a bell curve turns into {exP}%. A 3-point favorite is
+              about {Math.round(phi(3 / D.sigma) * 100)}%, a 10-point favorite about {Math.round(phi(10 / D.sigma) * 100)}%.
+            </p>
+          )
+        }
+        <p class="fine">Scores from ESPN. Lines: DraftKings, via ESPN.</p>
+      </aside>
+    </div>
+
+    <section class="games" data-reveal>
+      <h2 class="sec">Inside the fit</h2>
+      <p class="kicker sec-k">The latest games, as the model sees them</p>
+      <table class="rt">
+        <thead>
+          <tr><th>Final</th><th class="r hide-sm">Ratings (away / home)</th><th class="r">Fitted</th><th class="r">Actual</th><th class="r">Miss (who beat it)</th><th class="r">Miss²</th></tr>
+        </thead>
+        <tbody>
+          {
+            D.fit_sample.map((g) => {
+              const signed = g.actual - g.pred, miss = Math.abs(signed);
+              return (
+                <tr>
+                  <td class="team"><b>{g.away} {g.as_}</b><span>at</span> <b class="ml">{g.home} {g.hs}</b></td>
+                  <td class="r num hide-sm">{fmt(g.ra)} / {fmt(g.rh)}</td>
+                  <td class="r">{by(g.home, g.away, g.pred)}</td>
+                  <td class="r">{by(g.home, g.away, g.actual)}</td>
+                  <td class="r num">{miss < 0.05 ? "0.0" : `${signed >= 0 ? g.home : g.away} +${miss.toFixed(1)}`}</td>
+                  <td class="r num">{(miss * miss).toFixed(1)}</td>
+                </tr>
+              );
+            })
+          }
+        </tbody>
+        <tfoot>
+          <tr><td colspan="5" class="kicker">Total, all {D.games} games · no other set of ratings gets lower</td><td class="r num strong">{Math.round(D.sse).toLocaleString("en-US")}</td></tr>
+        </tfoot>
+      </table>
+      <p class="legend">
+        Fitted = home field ({fmt(D.hfa)} pts) + home rating − away rating, using today's ratings. Those ratings already include these
+        games, so this is the model looking back, not a forecast; for real before-kickoff predictions, see Last week, graded. Miss is
+        credited to the team that did better than the model expected: "LAC +26.8" means LAC beat the fitted margin by 26.8 points. It
+        measures points off, not whether the winner was right, so a correct pick can still have a big miss. Squaring makes every miss
+        positive. Every game this season gets a row like these, and the ratings are set so the Miss² column adds up to as little as
+        possible.
+      </p>
+    </section>
+
+    {
+      weeks.length > 0 && (
+        <section class="games" data-reveal>
+          <h2 class="sec">Coming up</h2>
+          <p class="kicker sec-k">Model line vs. Vegas · edge = points between them</p>
+          <table class="rt">
+            <thead>
+              <tr><th>Game</th><th class="hide-sm">Kickoff</th><th class="r">Model</th><th class="r">Vegas</th><th class="r">Edge</th><th>Win chance</th></tr>
+            </thead>
+            <tbody>
+              {weeks.map((wk) => (
+                <>
+                  <tr><td colspan="6" class="wkhead">{wk.name}</td></tr>
+                  {wk.games.map((g) => {
+                    const edge = g.vegas == null ? null : Math.abs(g.model - g.vegas);
+                    const homeFav = g.home_wp >= 0.5;
+                    const p = Math.max(g.home_wp, 1 - g.home_wp);
+                    return (
+                      <tr>
+                        <td class="team"><b>{g.away}</b><span>at</span> <b class="ml">{g.home}</b>{g.neutral && <span class="kicker"> neutral</span>}</td>
+                        <td class="when hide-sm">{kick(g.date)}</td>
+                        <td class="r num">{line(g.home, g.away, g.model)}</td>
+                        <td class="r num">{line(g.home, g.away, g.vegas)}</td>
+                        <td class={`r edge ${edge != null && edge >= 3 ? "hot" : ""}`}>{edge == null ? "—" : edge.toFixed(1)}</td>
+                        <td class="wp">
+                          <div class="track"><div class="fill" style={`width:${p * 100}%`} /></div>
+                          <div class="lab">{homeFav ? g.home : g.away} {Math.round(p * 100)}%</div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </>
+              ))}
+            </tbody>
+          </table>
+          <p class="legend">
+            Lines are from the favorite's side. Vegas = the current DraftKings line, which can still move before kickoff. Red edge = the
+            model and Vegas disagree by 3+ points.
+          </p>
+        </section>
+      )
+    }
+
+    {
+      lw.length > 0 && (
+        <section class="games" data-reveal>
+          <h2 class="sec">Last week, graded</h2>
+          <p class="kicker sec-k">{through} · predicted from the ratings before it · average miss {mae.toFixed(1)} points</p>
+          <table class="rt">
+            <thead>
+              <tr><th>Final</th><th class="r">Model</th><th class="r">Vegas</th><th class="r">Miss</th><th class="r">Winner</th><th class="r">vs. Vegas</th></tr>
+            </thead>
+            <tbody>
+              {lw.map((r) => {
+                const awayWon = r.as_ > r.hs;
+                const mark = (v: boolean | null | undefined) =>
+                  v === true ? <span class="ok">✓</span> : v === false ? <span class="no">✗</span> : <span class="na">push</span>;
+                return (
+                  <tr>
+                    <td class="team">
+                      <b class={awayWon ? "" : "lost"}>{r.away} {r.as_}</b><span>at</span> <b class={`ml ${awayWon ? "lost" : ""}`}>{r.home} {r.hs}</b>
+                    </td>
+                    <td class="r num">{line(r.home, r.away, r.model)}</td>
+                    <td class="r num">{line(r.home, r.away, r.vegas)}</td>
+                    <td class="r num">{Math.abs(r.error).toFixed(1)}</td>
+                    <td class="r">{mark(r.su)}</td>
+                    <td class="r">{mark(r.ats)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <p class="legend">Model = the forecast before the game. Vegas = DraftKings' closing line.</p>
+        </section>
+      )
+    }
+
+    <p class="kicker pi">Rebuilt every morning by a Raspberry Pi</p>
+  </div>
+</Base>
+
+<style>
+  .box { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 3px double var(--color-ink); border-bottom: 3px double var(--color-ink); margin: 2rem 0 2.5rem; }
+  .box > div { padding: 1rem 1.25rem; border-left: 1px dotted var(--color-rule); }
+  .box > div:first-child { border-left: 0; }
+  .box .big { font-family: var(--font-headline); font-weight: 600; font-size: 2.3rem; line-height: 1; margin: .35rem 0 .3rem; }
+  .box .sub { font-size: .9rem; color: var(--color-muted); }
+
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 3rem; align-items: start; }
+  .sec { font-family: var(--font-headline); font-weight: 600; text-transform: uppercase; font-size: 1.5rem; }
+  .sec-k { color: var(--color-muted); margin: .25rem 0 .9rem; }
+
+  .rt { width: 100%; border-collapse: collapse; }
+  .rt th { font-family: var(--font-mono); font-weight: 500; font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: var(--color-muted); text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--color-ink); white-space: nowrap; }
+  .rt td { padding: .42rem .5rem; border-bottom: 1px dotted var(--color-rule-light); vertical-align: middle; }
+  .rt .r { text-align: right; }
+  .rt tbody tr:hover td { background: rgb(233 223 203 / .55); }
+  .rt tfoot td { border-top: 1px solid var(--color-ink); border-bottom: 0; padding-top: .6rem; }
+  .num { font-family: var(--font-headline); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .strong { font-weight: 600; }
+  .rk { font-family: var(--font-headline); font-weight: 600; width: 2rem; }
+  .mv { width: 2.6rem; font-family: var(--font-mono); font-size: .75rem; }
+  .up { color: var(--color-live); } .down { color: var(--color-press); } .flat { color: var(--color-rule); }
+  .team b { font-family: var(--font-headline); font-weight: 600; text-transform: uppercase; letter-spacing: .02em; margin-right: .4rem; }
+  .team b.lost { font-weight: 500; opacity: .75; }
+  .team .ml { margin-left: .4rem; }
+  .team span { color: var(--color-ink-soft); }
+  .rec { font-family: var(--font-mono); font-size: .8rem; color: var(--color-ink-soft); }
+  .bar { width: 9rem; }
+  .bar svg { display: block; width: 100%; height: 14px; }
+  .legend { font-size: .9rem; color: var(--color-muted); margin-top: .7rem; max-width: 60rem; }
+
+  aside { border-top: 3px double var(--color-ink); padding-top: 1rem; position: sticky; top: 5.5rem; }
+  aside h3 { font-family: var(--font-headline); font-weight: 600; text-transform: uppercase; font-size: 1.25rem; margin: .2rem 0 .7rem; }
+  aside h3.mt { margin-top: 1.4rem; }
+  aside p { font-size: 1rem; line-height: 1.55; margin: 0 0 .9rem; color: var(--color-ink-soft); }
+  aside .drop::first-letter { font-family: var(--font-masthead); font-weight: 800; float: left; font-size: 3.3rem; line-height: .85; padding: .2rem .4rem 0 0; color: var(--color-ink); }
+  .formula { font-family: var(--font-mono); font-size: .8rem; line-height: 1.5; border: 1px solid var(--color-ink); background: var(--color-paper-light); padding: .7rem .8rem; margin: 0 0 .9rem; color: var(--color-ink); }
+  aside .fine { font-size: .85rem; color: var(--color-muted); border-top: 1px dotted var(--color-rule); padding-top: .8rem; }
+
+  .games { margin-top: 3.5rem; }
+  .wkhead { font-family: var(--font-mono); font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; background: var(--color-ink); color: var(--color-paper); padding: .3rem .6rem; }
+  .edge { font-family: var(--font-headline); font-weight: 600; }
+  .edge.hot { color: var(--color-press); }
+  .wp { width: 8.5rem; }
+  .wp .track { position: relative; height: 10px; border: 1px solid var(--color-ink); background: var(--color-paper-light); }
+  .wp .fill { position: absolute; top: 0; bottom: 0; left: 0; background: var(--color-ink); }
+  .wp .lab { font-family: var(--font-mono); font-size: .72rem; margin-top: .2rem; color: var(--color-ink-soft); }
+  .when { font-family: var(--font-mono); font-size: .72rem; color: var(--color-muted); white-space: nowrap; }
+  .ok { color: var(--color-live); font-weight: 600; } .no { color: var(--color-press); font-weight: 600; } .na { color: var(--color-rule); }
+  .pi { margin-top: 3rem; color: var(--color-muted); }
+
+  @media (max-width: 900px) {
+    .cols { grid-template-columns: 1fr; }
+    aside { position: static; }
+    .box { grid-template-columns: repeat(2, 1fr); }
+    .box > div:nth-child(3) { border-left: 0; }
+    .box > div { padding: .9rem .8rem; }
+    .box .big { font-size: 1.8rem; white-space: nowrap; }
+    .bar, .hide-sm { display: none; }
+  }
+</style>
