@@ -1,7 +1,7 @@
 {
  "league": "cfb",
  "season": 2026,
- "updated": "2026-12-14T00:37:56-0500",
+ "updated": "2026-12-15T06:03:17-0500",
  "games": 902,
  "fbs_teams": 138,
  "hfa": 3.28,
@@ -247,7 +247,7 @@
     "lo": "IOWA",
     "model_margin": 6.9,
     "p": 0.679,
-    "vegas": -4.0,
+    "vegas": -4.5,
     "feeds": 3
    },
    {
