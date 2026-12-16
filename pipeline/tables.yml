@@ -338,7 +338,7 @@ nfl:
       page: "Page on joelwinner.org that shows it"
 
   ratings:
-    description: "Team ratings after every week of every season since 1999, for every rating system. Long format: one row per system, so new systems are new rows."
+    description: "Team ratings after every week of every season since 1999 (from week 3, when there are enough games to pin them down), for every rating system. Long format: one row per system, so new systems are new rows."
     grain: "One row per system per team per week"
     key: [system, season, week, team]
     built_by: ratings_margin_ls

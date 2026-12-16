@@ -71,9 +71,9 @@ CHECKS = [
         where abs(a) > 0.01""", 0),
     ("ERROR", "ratings: every team code exists in teams", """
         select count(*) from nfl.ratings where team not in (select team from nfl.teams)""", 0),
-    ("ERROR", "predictions: one per completed game after week 1, per system", """
+    ("ERROR", "predictions: one per completed game from week 4 on, per system", """
         select (select count(*) from nfl.games g
-                where home_score is not null and week > 1) * (select count(*) from nfl.rating_systems)
+                where home_score is not null and week > 3) * (select count(*) from nfl.rating_systems)
              - (select count(*) from nfl.predictions)""", 0),
     ("ERROR", "team_seasons: wins + losses + ties = games", """
         select count(*) from nfl.team_seasons where wins + losses + ties <> games""", 0),

@@ -324,7 +324,7 @@ Team ratings after every week of every season since 1999, for every rating syste
 - **One row per:** system per team per week
 - **Key:** `system, season, week, team`
 - **Built from:** `pipeline/ratings_margin_ls.py`
-- **Rows:** 18,689  ·  **Size:** 0.1 MB in 1 file(s)
+- **Rows:** 16,903  ·  **Size:** 0.1 MB in 1 file(s)
 
 | Column | Type | Description |
 |---|---|---|
@@ -347,7 +347,7 @@ Every game's prediction from the ratings before it was played, graded against th
 - **One row per:** system per game
 - **Key:** `system, game_id`
 - **Built from:** `pipeline/ratings_margin_ls.py`
-- **Rows:** 7,040  ·  **Size:** 0.1 MB in 1 file(s)
+- **Rows:** 6,165  ·  **Size:** 0.1 MB in 1 file(s)
 
 | Column | Type | Description |
 |---|---|---|

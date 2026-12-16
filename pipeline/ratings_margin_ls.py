@@ -25,6 +25,9 @@ import numpy as np
 from common import DB_PATH, HERE
 
 SYSTEM = "margin_ls"
+# No ratings until this week is complete. After weeks 1-2 the games don't pin the ratings down
+# (teams that haven't played a common opponent can't be compared), so any answer is arbitrary.
+FIRST_WEEK = 3
 # The live ratings use ESPN's team codes; the database uses nflverse's.
 ESPN_TO_NFLVERSE = {"LAR": "LA", "WSH": "WAS"}
 
@@ -41,7 +44,9 @@ def fit(games, teams):
         y[r] = margin
     # Team columns always sum to zero, so the system is one short of full rank;
     # lstsq's minimum-norm answer is the one whose ratings average exactly zero.
-    beta, *_ = np.linalg.lstsq(X, y, rcond=None)
+    beta, _, rank, _ = np.linalg.lstsq(X, y, rcond=None)
+    if rank < len(teams):  # full rank is teams + 1 minus the one "add a constant to everyone" direction
+        raise ValueError(f"games don't determine the ratings (rank {rank} of {len(teams)})")
     resid = y - X @ beta
     sse = float(resid @ resid)
     dof = len(games) - (len(teams) + 1)
@@ -119,7 +124,7 @@ def build(con):
         weeks = sorted({g[0] for g in games})
         stage = {g[0]: ("REG" if g[1] == "REG" else "POST") for g in games}
         before = None  # (ratings, hfa, sigma) from the previous week
-        for w in weeks:
+        for w in [w for w in weeks if w >= FIRST_WEEK]:
             this_week = [g for g in games if g[0] == w]
             if before:
                 r0, h0, s0 = before

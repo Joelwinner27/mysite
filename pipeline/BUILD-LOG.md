@@ -170,7 +170,7 @@ One snag on the way: the live file uses ESPN's team codes (`LAR`) and the databa
 
 The history is honest: ratings "after week W" use only games through week W, and each prediction uses only the ratings from before its week, exactly what the live model would have published. Every row has `is_backfill`, so rebuilt history and live-published numbers can be told apart once the Pi starts writing live rows.
 
-Result: **18,689 weekly team ratings and 7,040 graded predictions**, 1999–2026. Each season starts from scratch, like the live model, so week 1 has no predictions. Playoff games are included in the fit, continuing the week count.
+Result: **18,689 weekly team ratings and 7,040 graded predictions**, 1999–2026 (trimmed the next day; see the week-3 rule below). Each season starts from scratch, like the live model, so week 1 has no predictions. Playoff games are included in the fit, continuing the week count.
 
 New checks: every week's ratings average zero, every completed game after week 1 has a prediction, and **the rebuilt 2026 week-14 ratings must match the live file**, so the database and the site can't quietly disagree.
 
@@ -181,6 +181,22 @@ New checks: every week's ratings average zero, every completed game after week 1
 - **The early-season problem.** Week 3 predictions miss by **27.6 points** on average, more than double any other week. After week 2 there are 32 games and 33 unknowns (32 teams plus home field), so least squares can fit every game *exactly*, and it does: the biggest rating averages 44 points and once reached **80**. By week 4 it settles, but the model isn't trustworthy until about week 6, when its average miss gets within 2 points of Vegas. From week 11 on it's within a point.
 
 That last one is a property of the model, not the rebuild, and the live version will do the same next September. The rebuild deliberately keeps it, because the point is an honest track record. It's also the natural reason for a second rating system, for example one that starts each season from last year's ratings, which the long-format `ratings` table is built to hold side by side.
+
+### 2026-12-16: Two solvers, one bug, and a week-3 rule
+
+The Pi's `ratings.py` (now readable over SSH) solves the same least squares a different way: it builds the normal equations by hand, adds a Lagrange-multiplier row to force the ratings to sum to zero, and runs Gaussian elimination in pure Python. The pipeline uses NumPy's least-squares solver. Run side by side on 2024–2026, they agree to 0.000 points from week 3 on.
+
+They split in the first two weeks, because then the games don't determine the ratings at all. After week 1 every team has played one opponent, so nothing connects the Bills to the Rams. After week 2 some groups of teams still haven't played a common opponent. Any number of rating sets fit equally well.
+
+| After | Pi's solver | NumPy |
+|---|---|---|
+| Week 1 | Crashes (division by zero), all 3 seasons | Returns the smallest-numbers answer, still arbitrary |
+| Week 2 | Runs, but differs by 51–56 points in 2025 and 2026 (one team at 93) | Different, still extreme |
+| Week 3 on | Identical | Identical |
+
+The live system went up in December, so it had never hit this. Next September it would have crashed after week 1 and possibly published nonsense after week 2.
+
+**The decision: no ratings until week 3 is complete, in both places.** The pipeline also refuses any week where the games don't determine the ratings. No week from week 3 on, in any season since 1999, has tripped that check. History shrank to 16,903 weekly ratings and 6,165 graded predictions (week 4 on), and the week-3 27.6-point blowup is gone. Week 4 is still the model's worst week (15.8-point average miss vs. Vegas's 10.6), since the week-3 ratings rest on only three games per team.
 
 ## Phase 3: gold summary tables
 
