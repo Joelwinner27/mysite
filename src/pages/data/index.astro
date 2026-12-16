@@ -312,10 +312,13 @@ order by season`,
       const name = m[2].toLowerCase();
       const t = catalog.schemas[schema]?.[name];
       const id = `${schema}.${name}`;
-      if (!t || (prepared.get(id) ?? 0) > Date.now() + 5 * 60e3) continue;
-      const found = await Promise.all(t.files.map(direct));
-      await Promise.all(t.files.map((f: string, i: number) => db.registerFileURL(f, found[i].url, HTTP, false)));
-      prepared.set(id, Math.min(...found.map((d) => d.exp)));
+      if (!t) continue;
+      if ((prepared.get(id) ?? 0) < Date.now() + 5 * 60e3) {
+        const found = await Promise.all(t.files.map(direct));
+        await Promise.all(t.files.map((f: string, i: number) => db.registerFileURL(f, found[i].url, HTTP, false)));
+        prepared.set(id, Math.min(...found.map((d) => d.exp)));
+      }
+      // Recreated every time (it's instant), so a visitor who drops or replaces it gets it back.
       const files = t.files.map((f: string) => `'${f}'`).join(", ");
       const part = t.partition_by;
       const type = part && t.columns.find((c: any) => c.name === part)?.type;
