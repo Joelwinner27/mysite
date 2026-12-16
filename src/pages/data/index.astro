@@ -1,0 +1,525 @@
+---
+import Base from "../../layouts/Base.astro";
+import PageHeader from "../../components/PageHeader.astro";
+
+// The database lives as Parquet files on Hugging Face; DuckDB runs in the visitor's browser
+// and reads only the parts of the files a query needs. Built by pipeline/ in this repo.
+const DATASET = "Joelwin18/sports-data";
+const BASE = `https://huggingface.co/datasets/${DATASET}/resolve/main`;
+const DUCKDB_WASM = "1.33.1-dev57.0";
+
+const examples = [
+  {
+    label: "Fourth down, then and now",
+    sql: `-- How often teams go for it on 4th and 1 or 2 near midfield
+select season,
+       count(*) as fourth_downs,
+       round(100 * avg((choice = 'go')::int), 1) as went_for_it_pct,
+       round(100 * avg(succeeded::int) filter (where choice = 'go'), 1) as converted_pct
+from nfl.decisions
+where situation = 'fourth_down'
+  and ydstogo <= 2
+  and yardline_100 between 40 and 60
+group by season
+order by season`,
+  },
+  {
+    label: "Best QBs on 3rd and long",
+    sql: `-- EPA per dropback on 3rd and 7 or more, since 2015 (min 150 dropbacks)
+select passer,
+       count(*) as dropbacks,
+       round(avg(epa), 3) as epa_per_dropback,
+       round(100 * avg(first_down::int), 1) as converted_pct
+from nfl.plays
+where season >= 2015
+  and down = 3 and ydstogo >= 7
+  and is_pass and passer is not null
+group by passer
+having count(*) >= 150
+order by epa_per_dropback desc
+limit 15`,
+  },
+  {
+    label: "Has home field shrunk?",
+    sql: `-- Average home margin by season (neutral sites left out)
+select season,
+       count(*) as games,
+       round(avg(result), 2) as avg_home_margin,
+       round(100 * avg((result > 0)::int), 1) as home_win_pct
+from nfl.games
+where game_type = 'REG' and not neutral_site and result is not null
+group by season
+order by season`,
+  },
+  {
+    label: "Super Bowl champs, by the numbers",
+    sql: `-- Where each champion ranked in the regular season
+select season, team,
+       wins || '-' || losses as record,
+       rating_rank,
+       net_epa_per_play,
+       turnover_margin
+from nfl.team_seasons
+where playoff_result = 'Won Super Bowl'
+order by season desc`,
+  },
+  {
+    label: "The ratings model vs. Vegas",
+    sql: `-- How the site's power ratings would have done, every season (week 4 on)
+select season,
+       count(*) as games,
+       round(100 * avg(correct_pick::int), 1) as picked_winner_pct,
+       round(100 * avg(beat_spread::int), 1) as beat_spread_pct,
+       round(avg(abs(error)), 2) as model_avg_miss,
+       round(avg(abs(actual_margin - spread_line)), 2) as vegas_avg_miss
+from nfl.predictions
+group by season
+order by season`,
+  },
+  {
+    label: "Going for two down 14",
+    sql: `-- After scoring a touchdown to trail by 8 (down 14 before the TD), did they go for 2?
+select season,
+       count(*) as tries,
+       round(100 * avg((choice = 'go_for_2')::int), 1) as went_for_2_pct
+from nfl.decisions
+where situation = 'after_touchdown'
+  and score_differential = -8
+  and qtr = 4
+group by season
+order by season`,
+  },
+];
+---
+<Base
+  title="Data Room"
+  description="Query 28 seasons of NFL data with SQL, right in your browser: every play since 1999, game results, betting lines, fourth down decisions and power ratings. Free, no sign up."
+>
+  <PageHeader
+    kicker="Data room · NFL 1999 to now"
+    title="Ask the database yourself"
+    intro="Every play, game and fourth down decision since 1999, plus this site's power ratings. Write SQL below and it runs right in your browser, no sign up. Updated each morning in season."
+  />
+
+  <div class="mx-auto max-w-6xl px-6 pb-24" id="room" data-base={BASE} data-wasm={DUCKDB_WASM}>
+    <div class="status kicker" id="status" role="status" aria-live="polite">
+      <span class="dot" aria-hidden="true"></span><span id="status-text">Starting the database engine. About 7 MB, once.</span>
+    </div>
+
+    <div class="cols">
+      <section aria-labelledby="q-h">
+        <h2 class="sec" id="q-h">Your query</h2>
+        <p class="kicker sec-k">Try one</p>
+        <div class="chips" id="examples">
+          {examples.map((e, i) => <button type="button" data-ex={i}>{e.label}</button>)}
+        </div>
+
+        <label for="sql" class="sr-only">SQL query</label>
+        <textarea id="sql" spellcheck="false" autocapitalize="off" autocomplete="off" rows="12">{examples[0].sql}</textarea>
+
+        <div class="bar-row">
+          <button type="button" class="run" id="run" disabled>
+            <span id="run-label">Run query</span>
+          </button>
+          <span class="kicker hint">Ctrl or ⌘ + Enter</span>
+          <span class="spacer"></span>
+          <button type="button" class="ghost kicker" id="share" disabled>Copy link</button>
+          <button type="button" class="ghost kicker" id="csv" disabled>Download CSV</button>
+        </div>
+
+        <div id="out" class="out" aria-live="polite">
+          <div class="empty">
+            <p class="headline text-xl">Pick an example or write your own</p>
+            <p class="mt-2 text-ink-soft">
+              Tables live under <code>nfl.</code>, like <code>nfl.plays</code> or <code>nfl.games</code>. Click any table
+              or column on the right to add it to your query.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <aside aria-labelledby="t-h">
+        <h2 class="sec" id="t-h">The tables</h2>
+        <p class="kicker sec-k" id="t-sub">Click a name to add it</p>
+        <div id="tables">
+          {Array.from({ length: 6 }).map(() => <div class="sk" aria-hidden="true"></div>)}
+        </div>
+        <label class="raw-toggle kicker"><input type="checkbox" id="show-raw" /> Show raw tables</label>
+        <p class="credit">
+          Data from <a href="https://github.com/nflverse/nflverse-data">nflverse</a> (CC BY 4.0). Files on
+          <a href={`https://huggingface.co/datasets/${DATASET}`}>Hugging Face</a>. How it's built:
+          <a href="https://github.com/Joelwinner27/mysite/blob/main/pipeline/BUILD-LOG.md">the build log</a>.
+        </p>
+      </aside>
+    </div>
+  </div>
+</Base>
+
+<script is:inline define:vars={{ examples }}>
+  window.__examples = examples;
+</script>
+
+<script>
+  const room = document.getElementById("room")!;
+  const BASE = room.dataset.base!;
+  const WASM = room.dataset.wasm!;
+  const examples: { label: string; sql: string }[] = (window as any).__examples;
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const sqlBox = $<HTMLTextAreaElement>("sql");
+  const runBtn = $<HTMLButtonElement>("run");
+  const runLabel = $("run-label");
+  const out = $("out");
+  const statusEl = $("status");
+  const statusText = $("status-text");
+  const csvBtn = $<HTMLButtonElement>("csv");
+  const shareBtn = $<HTMLButtonElement>("share");
+  const tablesEl = $("tables");
+  const showRaw = $<HTMLInputElement>("show-raw");
+
+  const MAX_ROWS = 500;
+  let conn: any = null;
+  let db: any = null;
+  let HTTP: any = null;
+  let catalog: any = null;
+  let last: { cols: string[]; rows: any[][] } | null = null;
+
+  const setStatus = (text: string, state: "busy" | "ok" | "err") => {
+    statusText.textContent = text;
+    statusEl.dataset.state = state;
+  };
+
+  // A query shared by link opens in the box (#q=...).
+  const fromHash = () => {
+    const m = location.hash.match(/^#q=(.+)$/);
+    if (!m) return false;
+    try {
+      sqlBox.value = decodeURIComponent(escape(atob(m[1].replace(/-/g, "+").replace(/_/g, "/"))));
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  fromHash();
+
+  // ── Starting DuckDB and pointing it at the files ─────────────────────────
+  async function boot() {
+    const t0 = performance.now();
+    const duckdb: any = await import(/* @vite-ignore */ `https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@${WASM}/+esm`);
+    const bundle = await duckdb.selectBundle(duckdb.getJsDelivrBundles());
+    const workerUrl = URL.createObjectURL(new Blob([`importScripts("${bundle.mainWorker}");`], { type: "text/javascript" }));
+    HTTP = duckdb.DuckDBDataProtocol.HTTP;
+    db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), new Worker(workerUrl));
+    await db.instantiate(bundle.mainModule, bundle.pthreadWorker);
+    URL.revokeObjectURL(workerUrl);
+    conn = await db.connect();
+
+    setStatus("Loading the table list", "busy");
+    catalog = await (await fetch(`${BASE}/catalog.json`)).json();
+    // Remember each file's layout after the first read, so repeat queries skip those requests.
+    await conn.query("set enable_object_cache = true");
+    for (const schema of Object.keys(catalog.schemas)) await conn.query(`create schema if not exists ${schema}`);
+    renderTables();
+
+    const updated = new Date(catalog.generated).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    setStatus(`Ready · data updated ${updated} · started in ${((performance.now() - t0) / 1000).toFixed(1)}s`, "ok");
+    runBtn.disabled = false;
+    shareBtn.disabled = false;
+  }
+
+  // ── The table list ───────────────────────────────────────────────────────
+  const fmtRows = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(n));
+  function renderTables() {
+    tablesEl.innerHTML = "";
+    const order = ["clean", "derived", "raw"];
+    const items = Object.entries<any>(catalog.schemas)
+      .flatMap(([s, ts]) => Object.entries<any>(ts).map(([n, t]) => ({ id: `${s}.${n}`, ...t })))
+      .filter((t) => showRaw.checked || t.layer !== "raw")
+      .sort((a, b) => order.indexOf(a.layer) - order.indexOf(b.layer));
+    for (const t of items) {
+      const d = document.createElement("details");
+      d.className = "tbl";
+      d.innerHTML = `<summary><button type="button" class="ins name" data-ins="${t.id}">${t.id}</button><span class="rows kicker">${fmtRows(t.rows)} rows</span></summary>
+        <p class="desc"></p><ul class="col-list"></ul>`;
+      (d.querySelector(".desc") as HTMLElement).textContent = t.description;
+      const ul = d.querySelector(".col-list")!;
+      for (const c of t.columns) {
+        const li = document.createElement("li");
+        li.innerHTML = `<button type="button" class="ins col" data-ins="${c.name}"></button><span class="type"></span>`;
+        (li.querySelector(".col") as HTMLElement).textContent = c.name;
+        (li.querySelector(".type") as HTMLElement).textContent = c.type.toLowerCase();
+        if (c.description) li.title = c.description;
+        if (c.description) {
+          const p = document.createElement("p");
+          p.className = "cdesc";
+          p.textContent = c.description;
+          li.append(p);
+        }
+        ul.append(li);
+      }
+      tablesEl.append(d);
+    }
+  }
+  showRaw.addEventListener("change", () => catalog && renderTables());
+  tablesEl.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-ins]");
+    if (!b) return;
+    e.preventDefault(); // don't toggle the <details> when the name itself is clicked
+    insert(b.dataset.ins!);
+  });
+
+  function insert(text: string) {
+    const { selectionStart: s, selectionEnd: e, value } = sqlBox;
+    sqlBox.value = value.slice(0, s) + text + value.slice(e);
+    sqlBox.focus();
+    sqlBox.setSelectionRange(s + text.length, s + text.length);
+  }
+
+  // ── Running a query ──────────────────────────────────────────────────────
+  const cell = (v: any, type: string) => {
+    if (v === null || v === undefined) return null;
+    if (typeof v === "bigint") return v.toString();
+    if (/^Date/.test(type)) return new Date(Number(v)).toISOString().slice(0, 10);
+    if (/^Timestamp/.test(type)) return new Date(Number(v)).toISOString().replace("T", " ").slice(0, 19);
+    if (typeof v === "number" && !Number.isInteger(v)) return Number(v.toFixed(4)).toString();
+    if (typeof v === "object") return JSON.stringify(v, (_, x) => (typeof x === "bigint" ? x.toString() : x));
+    return String(v);
+  };
+
+  // Tables are set up the first time a query names them, so the page starts fast.
+  //
+  // Speed comes from cutting web requests, since DuckDB in the browser makes them one at a time:
+  // 1. Hugging Face answers each file request with a redirect to its download server. We look up
+  //    the final addresses once, all in parallel, and DuckDB goes straight there. They expire
+  //    after an hour, so they're looked up again when a query needs them after that.
+  // 2. Tables split by season are registered under their season=YYYY/ folder names, so a
+  //    query filtered on season skips the other seasons' files without opening them.
+  const prepared = new Map<string, number>(); // table -> when its addresses expire (ms)
+  async function direct(f: string) {
+    try {
+      const r = await fetch(`${BASE}/${f}`, { method: "HEAD" });
+      const exp = Number(new URL(r.url).searchParams.get("Expires"));
+      if (r.ok && r.url !== `${BASE}/${f}` && exp) return { url: r.url, exp: exp * 1000 };
+    } catch {}
+    return { url: `${BASE}/${f}`, exp: Infinity }; // the redirect still works, just slower
+  }
+  async function prepare(sql: string) {
+    for (const m of sql.matchAll(/\b(nfl_raw|nfl)\s*\.\s*(\w+)/gi)) {
+      const schema = m[1].toLowerCase();
+      const name = m[2].toLowerCase();
+      const t = catalog.schemas[schema]?.[name];
+      const id = `${schema}.${name}`;
+      if (!t || (prepared.get(id) ?? 0) > Date.now() + 5 * 60e3) continue;
+      const found = await Promise.all(t.files.map(direct));
+      await Promise.all(t.files.map((f: string, i: number) => db.registerFileURL(f, found[i].url, HTTP, false)));
+      prepared.set(id, Math.min(...found.map((d) => d.exp)));
+      const files = t.files.map((f: string) => `'${f}'`).join(", ");
+      const part = t.partition_by;
+      const type = part && t.columns.find((c: any) => c.name === part)?.type;
+      const opts = part ? `, hive_partitioning = true, hive_types = {'${part}': '${type ?? "INTEGER"}'}` : "";
+      await conn.query(`create or replace view ${id} as select * from read_parquet([${files}]${opts})`);
+    }
+  }
+
+  async function run() {
+    const sql = sqlBox.value.trim();
+    if (!conn || !sql) return;
+    runBtn.disabled = true;
+    runLabel.textContent = "Running";
+    out.innerHTML = `<div class="sk-table" aria-label="Running query">${'<div class="sk"></div>'.repeat(6)}</div>`;
+    const t0 = performance.now();
+    try {
+      await prepare(sql);
+      const res = await conn.query(sql);
+      const secs = ((performance.now() - t0) / 1000).toFixed(2);
+      const fields = res.schema.fields;
+      const cols: string[] = fields.map((f: any) => f.name);
+      const types: string[] = fields.map((f: any) => String(f.type));
+      const rows: any[][] = [];
+      for (let i = 0; i < res.numRows; i++) {
+        const r = res.get(i);
+        rows.push(cols.map((c, j) => cell(r?.[c], types[j])));
+      }
+      last = { cols, rows };
+      csvBtn.disabled = rows.length === 0;
+      render(cols, types, rows, secs);
+    } catch (err: any) {
+      last = null;
+      csvBtn.disabled = true;
+      const msg = String(err?.message ?? err).replace(/^Error:\s*/, "");
+      out.innerHTML = `<div class="err"><p class="kicker">That query didn't run</p><pre></pre></div>`;
+      out.querySelector("pre")!.textContent = msg;
+    } finally {
+      runBtn.disabled = false;
+      runLabel.textContent = "Run query";
+    }
+  }
+
+  function render(cols: string[], types: string[], rows: any[][], secs: string) {
+    const shown = rows.slice(0, MAX_ROWS);
+    const numeric = types.map((t) => /Int|Float|Decimal|Double/.test(t));
+    const meta = document.createElement("p");
+    meta.className = "kicker meta";
+    meta.textContent =
+      rows.length === 0
+        ? `No rows · ${secs}s`
+        : `${rows.length.toLocaleString()} row${rows.length === 1 ? "" : "s"}${rows.length > MAX_ROWS ? `, showing the first ${MAX_ROWS}` : ""} · ${secs}s`;
+    const wrap = document.createElement("div");
+    wrap.className = "scroll";
+    const table = document.createElement("table");
+    table.className = "rt";
+    const head = table.createTHead().insertRow();
+    cols.forEach((c, j) => {
+      const th = document.createElement("th");
+      th.textContent = c;
+      if (numeric[j]) th.className = "r";
+      head.append(th);
+    });
+    const body = table.createTBody();
+    for (const r of shown) {
+      const tr = body.insertRow();
+      r.forEach((v, j) => {
+        const td = tr.insertCell();
+        if (v === null) {
+          td.textContent = "null";
+          td.className = "nil";
+        } else td.textContent = v;
+        if (numeric[j]) td.classList.add("r", "num");
+      });
+    }
+    wrap.append(table);
+    out.replaceChildren(meta, wrap);
+  }
+
+  // ── Buttons and keys ─────────────────────────────────────────────────────
+  runBtn.addEventListener("click", run);
+  sqlBox.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      run();
+    } else if (e.key === "Tab" && !e.shiftKey) {
+      e.preventDefault();
+      insert("  ");
+    }
+  });
+  document.getElementById("examples")!.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-ex]");
+    if (!b) return;
+    sqlBox.value = examples[Number(b.dataset.ex)].sql;
+    run();
+  });
+  csvBtn.addEventListener("click", () => {
+    if (!last) return;
+    const q = (v: any) => (v === null ? "" : /[",\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : v);
+    const text = [last.cols.map(q).join(","), ...last.rows.map((r) => r.map(q).join(","))].join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+    a.download = "query.csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+  shareBtn.addEventListener("click", async () => {
+    const enc = btoa(unescape(encodeURIComponent(sqlBox.value))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    history.replaceState(null, "", `#q=${enc}`);
+    try {
+      await navigator.clipboard.writeText(location.href);
+      shareBtn.textContent = "Link copied";
+    } catch {
+      shareBtn.textContent = "Link in address bar";
+    }
+    setTimeout(() => (shareBtn.textContent = "Copy link"), 2000);
+  });
+
+  boot().catch((err) => {
+    console.error(err);
+    setStatus("The database engine didn't load. Check your connection and reload the page.", "err");
+    tablesEl.innerHTML = "";
+  });
+</script>
+
+<style is:global>
+  /* Global so it reaches the results table and table list, which are built by script.
+     Every rule is scoped under #room, and this CSS only ships with this page. */
+  #room .status { display: flex; align-items: center; gap: .5rem; color: var(--color-muted); padding: .75rem 0; border-top: 1px solid var(--color-ink); border-bottom: 1px dotted var(--color-rule-light); margin-bottom: 2rem; }
+  #room .status .dot { width: .5rem; height: .5rem; border-radius: 9999px; background: var(--color-rule); }
+  #room .status[data-state="busy"] .dot { animation: pulse 1.2s var(--ease-base) infinite; }
+  #room .status[data-state="ok"] .dot { background: var(--color-live); }
+  #room .status[data-state="err"] { color: var(--color-press); }
+  #room .status[data-state="err"] .dot { background: var(--color-press); }
+  @keyframes pulse { 50% { opacity: .25; } }
+
+  #room .cols { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 3rem; align-items: start; }
+  @media (max-width: 900px) { #room .cols { grid-template-columns: minmax(0, 1fr); } }
+  #room .sec { font-family: var(--font-headline); font-weight: 600; text-transform: uppercase; font-size: 1.5rem; line-height: 2rem; }
+  #room .sec-k { color: var(--color-muted); margin: .25rem 0 .75rem; }
+
+  #room .chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+  #room .chips button, #room .ghost {
+    font-family: var(--font-mono); font-size: .75rem; line-height: 1rem; letter-spacing: .04em;
+    border: 1px solid var(--color-ink); background: none; color: var(--color-ink); padding: .25rem .5rem; cursor: pointer;
+    transition: background-color 300ms var(--ease-base), color 300ms var(--ease-base), transform 300ms var(--ease-base);
+  }
+  #room .chips button:hover, #room .ghost:hover:not(:disabled) { background: var(--color-ink); color: var(--color-paper); }
+  #room .chips button:active, #room .ghost:active:not(:disabled), #room .run:active:not(:disabled) { transform: translateY(1px); }
+  #room .ghost:disabled { opacity: .4; cursor: not-allowed; }
+
+  #room textarea {
+    display: block; width: 100%; resize: vertical; min-height: 12rem;
+    font-family: var(--font-mono); font-size: .875rem; line-height: 1.25rem; tab-size: 2;
+    color: var(--color-ink); background: var(--color-paper-light);
+    border: 1px solid var(--color-ink); padding: .75rem; white-space: pre; overflow-wrap: normal; overflow-x: auto;
+  }
+  #room textarea:focus-visible { outline: 2px solid var(--color-press); outline-offset: 2px; }
+
+  #room .bar-row { display: flex; align-items: center; gap: .75rem; margin: .75rem 0 2rem; flex-wrap: wrap; }
+  #room .spacer { flex: 1; }
+  #room .hint { color: var(--color-muted); }
+  #room .run {
+    font-family: var(--font-headline); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; font-size: 1rem; line-height: 1.5rem;
+    background: var(--color-ink); color: var(--color-paper); border: 1px solid var(--color-ink); padding: .5rem .75rem; cursor: pointer;
+    transition: background-color 300ms var(--ease-base), transform 300ms var(--ease-base);
+  }
+  #room .run:hover:not(:disabled) { background: var(--color-press); border-color: var(--color-press); }
+  #room .run:disabled { opacity: .45; cursor: progress; }
+
+  #room .out { border-top: 3px double var(--color-ink); padding-top: 1rem; min-height: 12rem; }
+  #room .empty { padding: 2rem 0; max-width: 34rem; }
+  #room .empty code, #room .credit code { font-family: var(--font-mono); font-size: .875em; }
+  #room .meta { color: var(--color-muted); margin-bottom: .5rem; }
+  #room .scroll { overflow: auto; max-height: 36rem; border-bottom: 1px solid var(--color-ink); }
+  #room .rt { width: 100%; border-collapse: collapse; font-size: .875rem; line-height: 1.25rem; }
+  #room .rt th { position: sticky; top: 0; background: var(--color-paper); font-family: var(--font-mono); font-weight: 500; font-size: .75rem; letter-spacing: .06em; color: var(--color-muted); text-align: left; padding: .5rem; border-bottom: 1px solid var(--color-ink); white-space: nowrap; }
+  #room .rt td { padding: .25rem .5rem; border-bottom: 1px dotted var(--color-rule-light); white-space: nowrap; max-width: 28rem; overflow: hidden; text-overflow: ellipsis; }
+  #room .rt .r { text-align: right; }
+  #room .rt .num { font-family: var(--font-headline); font-weight: 500; font-variant-numeric: tabular-nums; }
+  #room .rt .nil { color: var(--color-rule); font-family: var(--font-mono); font-size: .75rem; }
+  #room .rt tbody tr:hover td { background: rgb(233 223 203 / .55); }
+  #room .err { border: 1px solid var(--color-press); padding: .75rem 1rem; }
+  #room .err .kicker { color: var(--color-press); }
+  #room .err pre { margin-top: .5rem; font-family: var(--font-mono); font-size: .875rem; line-height: 1.25rem; white-space: pre-wrap; color: var(--color-ink); }
+
+  #room .sk { height: 2rem; margin-bottom: .5rem; background: var(--color-paper-dark); animation: pulse 1.4s var(--ease-base) infinite; }
+  #room .sk-table .sk { height: 1.5rem; margin-bottom: .25rem; }
+
+  #room aside .tbl { border-bottom: 1px dotted var(--color-rule); padding: .5rem 0; }
+  #room aside .tbl summary { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; cursor: pointer; list-style: none; }
+  #room aside .tbl summary::-webkit-details-marker { display: none; }
+  #room aside .tbl summary::before { content: "+"; font-family: var(--font-mono); color: var(--color-muted); width: .75rem; }
+  #room aside .tbl[open] summary::before { content: "−"; }
+  #room aside .ins { font: inherit; background: none; border: 0; padding: 0; cursor: pointer; color: var(--color-ink); text-align: left; transition: color 300ms var(--ease-base); }
+  #room aside .ins:hover { color: var(--color-press); }
+  #room aside .name { font-family: var(--font-headline); font-weight: 600; letter-spacing: .02em; flex: 1; }
+  #room aside .rows { color: var(--color-muted); }
+  #room aside .desc { font-size: .875rem; line-height: 1.25rem; color: var(--color-ink-soft); margin: .5rem 0; }
+  #room aside .col-list { font-family: var(--font-mono); font-size: .75rem; line-height: 1rem; max-height: 20rem; overflow: auto; }
+  #room aside .col-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .5rem; padding: .25rem 0; border-top: 1px dotted var(--color-rule-light); }
+  #room aside .type { color: var(--color-muted); }
+  #room aside .cdesc { flex-basis: 100%; font-family: var(--font-serif); font-size: .75rem; line-height: 1rem; color: var(--color-muted); }
+  #room .raw-toggle { display: flex; align-items: center; gap: .5rem; margin-top: 1rem; color: var(--color-ink-soft); cursor: pointer; }
+  #room .raw-toggle input { accent-color: var(--color-ink); }
+  #room .credit { margin-top: 1.5rem; font-size: .875rem; line-height: 1.25rem; color: var(--color-muted); }
+  #room .credit a { color: var(--color-ink); text-decoration: underline; text-underline-offset: 2px; }
+  #room .credit a:hover { color: var(--color-press); }
+
+  @media (prefers-reduced-motion: reduce) { #room .sk, #room .status .dot { animation: none !important; } }
+</style>

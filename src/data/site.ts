@@ -27,6 +27,7 @@ export const nav = [
   { label: "Analysis", href: "/analysis/" },
   { label: "Projects", href: "/projects/" },
   { label: "Ratings", href: "/ratings/" },
+  { label: "Data", href: "/data/" },
 ];
 
 export const typeLabel: Record<CollectionEntry<"analysis">["data"]["type"], string> = {
