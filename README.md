@@ -8,6 +8,7 @@ Résumé, sports analytics write ups and projects. Built with [Astro](https://as
 - `public/`: résumé PDF, images, and charts rendered from R
 - `analysis/`: the original R Markdown sources
 - `docs/quick-hit-template.md`: copy this to start a new post
+- `pipeline/`: builds the queryable sports database (raw and clean NFL tables from nflverse). See `pipeline/README.md`, and `pipeline/BUILD-LOG.md` for how it was built
 
 ## Posting a quick hit
 

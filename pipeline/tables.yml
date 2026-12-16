@@ -1,0 +1,321 @@
+# Every table in the database: where it comes from, and every column it keeps.
+#
+# Two layers (bronze -> silver):
+#   nfl_raw.*  RAW. Exact copies of the nflverse files: every column, every row, nothing changed.
+#              Built as tables. `columns: all`.
+#   nfl.*      CLEAN. The useful columns, renamed, typed and filtered. Built as VIEWS on top of
+#              the raw tables, so the raw data is the only copy and every cleaning step is SQL.
+#
+# In a clean table each column is either
+#   name: "description"                          (copied from the raw column of the same name)
+#   name: { sql: "<expression>", desc: "..." }   (renamed, cast or computed)
+# Raw columns are available in `sql` expressions as `src.<column>`.
+# build.py, validate.py, export.py, the catalog and the data dictionary all read this file.
+
+nfl_raw:
+  play_by_play:
+    description: "nflverse play-by-play exactly as published: all 372 columns, including quarter-end and other marker rows."
+    grain: "One row per play-by-play event"
+    source: pbp/play_by_play_*.parquet
+    partition_by: season
+    columns: all
+  schedules:
+    description: "nflverse schedules and results exactly as published."
+    grain: "One row per game"
+    source: schedules/games.parquet
+    columns: all
+  teams:
+    description: "nflverse teams, colors and logos exactly as published (includes both LA and LAR for the Rams)."
+    grain: "One row per team code"
+    source: teams/teams_colors_logos.parquet
+    columns: all
+  players:
+    description: "nflverse player directory exactly as published, including every ID system (PFR, ESPN, PFF, ...)."
+    grain: "One row per player"
+    source: players/players.parquet
+    columns: all
+  stats_team_week:
+    description: "nflverse weekly team stats exactly as published: all 138 columns."
+    grain: "One row per team per game"
+    source: stats_team/stats_team_week_*.parquet
+    partition_by: season
+    columns: all
+  stats_player_week:
+    description: "nflverse weekly player stats exactly as published: all 150 columns, including rows not credited to a player."
+    grain: "One row per player per game"
+    source: stats_player/stats_player_week_*.parquet
+    partition_by: season
+    columns: all
+
+nfl:
+  teams:
+    description: "Every team code that appears in the data, including old codes for teams that moved."
+    grain: "One row per team code"
+    key: [team]
+    from: nfl_raw.teams
+    filter: "src.team_abbr <> 'LAR'"   # duplicate of LA; the games data uses LA for the Rams
+    columns:
+      team: { sql: "src.team_abbr", desc: "Team code used everywhere else in the data (e.g. KC, LV, OAK)" }
+      franchise: { sql: "case src.team_abbr when 'OAK' then 'LV' when 'SD' then 'LAC' when 'STL' then 'LA' else src.team_abbr end", desc: "Current code for the franchise, so OAK and LV both map to LV. Group by this to follow a team across moves" }
+      name: { sql: "src.team_name", desc: "Full name (e.g. Kansas City Chiefs)" }
+      nickname: { sql: "src.team_nick", desc: "Nickname (e.g. Chiefs)" }
+      conference: { sql: "src.team_conf", desc: "AFC or NFC" }
+      division: { sql: "src.team_division", desc: "Division (e.g. AFC West)" }
+      color: { sql: "src.team_color", desc: "Primary color, hex" }
+      color2: { sql: "src.team_color2", desc: "Secondary color, hex" }
+      logo: { sql: "src.team_logo_espn", desc: "Logo image URL" }
+
+  players:
+    description: "Every player who has appeared in the data, with biographical and draft details."
+    grain: "One row per player"
+    key: [player_id]
+    from: nfl_raw.players
+    columns:
+      player_id: { sql: "src.gsis_id", desc: "NFL player ID. Links to the player columns in plays and to player_games" }
+      name: { sql: "src.display_name", desc: "Name as usually written (e.g. Patrick Mahomes)" }
+      first_name: "First name"
+      last_name: "Last name"
+      position: "Position (QB, RB, WR, TE, OL, DL, LB, DB, K, P, ...)"
+      position_group: "Broader position group"
+      birth_date: { sql: "try_cast(src.birth_date as date)", desc: "Date of birth" }
+      height: "Height in inches"
+      weight: "Weight in pounds"
+      college: { sql: "src.college_name", desc: "College attended" }
+      rookie_season: "First NFL season"
+      last_season: "Most recent NFL season"
+      latest_team: "Most recent team"
+      draft_year: "Year drafted (empty if undrafted)"
+      draft_round: "Draft round"
+      draft_pick: "Overall pick number"
+      draft_team: "Team that drafted him"
+      headshot: "Headshot image URL"
+
+  games:
+    description: "Every game since 1999, including scheduled games not yet played (scores empty)."
+    grain: "One row per game"
+    key: [game_id]
+    from: nfl_raw.schedules
+    filter: "src.season >= 1999"
+    columns:
+      game_id: "Game ID, season_week_away_home (e.g. 2025_14_KC_BUF). Links to plays, team_games and player_games"
+      season: "Season (a season that ends in February belongs to the year it started)"
+      game_type: "REG, WC (wild card), DIV, CON (conference championship) or SB"
+      week: "Week number; playoffs continue the count after the regular season"
+      game_date: { sql: "try_cast(src.gameday as date)", desc: "Date played" }
+      weekday: "Day of the week"
+      kickoff: { sql: "src.gametime", desc: "Kickoff time, Eastern" }
+      home_team: "Home team code (links to teams)"
+      away_team: "Away team code (links to teams)"
+      home_score: "Home team's final score"
+      away_score: "Away team's final score"
+      result: "Home score minus away score"
+      total: "Combined score"
+      overtime: { sql: "src.overtime = 1", desc: "Went to overtime" }
+      neutral_site: { sql: "src.location = 'Neutral'", desc: "Played at a neutral site" }
+      div_game: { sql: "src.div_game = 1", desc: "Division game" }
+      home_rest: "Days since the home team's previous game"
+      away_rest: "Days since the away team's previous game"
+      spread_line: "Closing spread from the home team's view: POSITIVE means the home team was favored by that many points"
+      total_line: "Closing over/under"
+      home_moneyline: "Home moneyline (American odds)"
+      away_moneyline: "Away moneyline (American odds)"
+      roof: "outdoors, dome, open or closed"
+      surface: "Playing surface"
+      temp: "Temperature at kickoff, °F (empty for domes)"
+      wind: "Wind speed, mph (empty for domes)"
+      stadium: "Stadium name"
+      home_coach: "Home head coach"
+      away_coach: "Away head coach"
+      home_qb_id: "Home starting QB's player_id"
+      away_qb_id: "Away starting QB's player_id"
+      home_qb_name: "Home starting QB"
+      away_qb_name: "Away starting QB"
+      referee: "Referee"
+
+  plays:
+    description: "Every play since 1999 with down, distance, field position, score, result and model values (EP, EPA, win probability). Quarter-end and other marker rows are removed."
+    grain: "One row per play"
+    key: [game_id, play_id]
+    from: nfl_raw.play_by_play
+    partition_by: season
+    filter: "nullif(src.play_type, '') is not null"
+    columns:
+      # who, when
+      game_id: "Game ID (links to games)"
+      play_id: { sql: "cast(src.play_id as integer)", desc: "Play number within the game; increases through the game but isn't consecutive" }
+      season: "Season"
+      week: "Week"
+      season_type: "REG or POST"
+      posteam: "Team with the ball"
+      defteam: "Team on defense"
+      home_team: "Home team"
+      away_team: "Away team"
+      # clock
+      qtr: { sql: "cast(src.qtr as tinyint)", desc: "Quarter; 5 is overtime" }
+      clock: { sql: "src.time", desc: "Game clock at the snap, MM:SS" }
+      quarter_seconds_remaining: { sql: "cast(src.quarter_seconds_remaining as smallint)", desc: "Seconds left in the quarter" }
+      half_seconds_remaining: { sql: "cast(src.half_seconds_remaining as smallint)", desc: "Seconds left in the half" }
+      game_seconds_remaining: { sql: "cast(src.game_seconds_remaining as smallint)", desc: "Seconds left in regulation" }
+      # situation
+      down: { sql: "cast(src.down as tinyint)", desc: "Down (1-4); empty on kickoffs, extra points and two-point tries" }
+      ydstogo: { sql: "cast(src.ydstogo as tinyint)", desc: "Yards needed for a first down" }
+      yardline_100: { sql: "cast(src.yardline_100 as tinyint)", desc: "Yards from the opponent's end zone (75 = your own 25, 1 = the opponent's 1)" }
+      goal_to_go: { sql: "src.goal_to_go = 1", desc: "Goal-to-go situation" }
+      drive: { sql: "cast(src.fixed_drive as smallint)", desc: "Drive number within the game" }
+      drive_result: { sql: "src.fixed_drive_result", desc: "How the drive ended (Touchdown, Field goal, Punt, Turnover, ...)" }
+      posteam_score: { sql: "cast(src.posteam_score as tinyint)", desc: "Offense's score before the play" }
+      defteam_score: { sql: "cast(src.defteam_score as tinyint)", desc: "Defense's score before the play" }
+      score_differential: { sql: "cast(src.score_differential as tinyint)", desc: "Offense's score minus defense's score, before the play" }
+      posteam_timeouts: { sql: "cast(src.posteam_timeouts_remaining as tinyint)", desc: "Offense's timeouts left" }
+      defteam_timeouts: { sql: "cast(src.defteam_timeouts_remaining as tinyint)", desc: "Defense's timeouts left" }
+      # what happened
+      play_type: "pass, run, punt, field_goal, kickoff, extra_point, qb_kneel, qb_spike or no_play (a penalty wiped out the play)"
+      description: { sql: "src.\"desc\"", desc: "The official play description" }
+      yards_gained: { sql: "cast(src.yards_gained as smallint)", desc: "Yards gained" }
+      is_pass: { sql: "src.pass = 1", desc: "Dropback, including sacks and scrambles (use this, not play_type, to count pass plays)" }
+      is_rush: { sql: "src.rush = 1", desc: "Designed run" }
+      shotgun: { sql: "src.shotgun = 1", desc: "Snapped from shotgun" }
+      no_huddle: { sql: "src.no_huddle = 1", desc: "No huddle" }
+      qb_scramble: { sql: "src.qb_scramble = 1", desc: "QB scramble" }
+      pass_length: "short or deep"
+      pass_location: "left, middle or right"
+      air_yards: { sql: "cast(src.air_yards as smallint)", desc: "How far past the line of scrimmage the pass traveled (2006 on)" }
+      yards_after_catch: { sql: "cast(src.yards_after_catch as smallint)", desc: "Yards after the catch" }
+      run_location: "left, middle or right"
+      run_gap: "end, tackle or guard"
+      complete_pass: { sql: "src.complete_pass = 1", desc: "Completed pass" }
+      sack: { sql: "src.sack = 1", desc: "Sack" }
+      interception: { sql: "src.interception = 1", desc: "Interception" }
+      fumble_lost: { sql: "src.fumble_lost = 1", desc: "Fumble lost" }
+      first_down: { sql: "src.first_down = 1", desc: "Gained a first down" }
+      touchdown: { sql: "src.touchdown = 1", desc: "Any touchdown on the play (either team)" }
+      td_team: "Team that scored the touchdown"
+      safety: { sql: "src.safety = 1", desc: "Safety" }
+      penalty: { sql: "src.penalty = 1", desc: "Penalty on the play" }
+      penalty_team: "Penalized team"
+      penalty_type: "Penalty (e.g. Offensive Holding)"
+      penalty_yards: { sql: "cast(src.penalty_yards as smallint)", desc: "Penalty yards" }
+      # kicks and tries
+      field_goal_result: "made, missed or blocked"
+      kick_distance: { sql: "cast(src.kick_distance as smallint)", desc: "Kick distance in yards" }
+      extra_point_attempt: { sql: "src.extra_point_attempt = 1", desc: "Extra point kick" }
+      extra_point_result: "good, failed or blocked"
+      two_point_attempt: { sql: "src.two_point_attempt = 1", desc: "Two-point try" }
+      two_point_result: { sql: "src.two_point_conv_result", desc: "success or failure" }
+      # models
+      ep: "Expected points for the offense before the play"
+      epa: "Expected points added by the play"
+      success: { sql: "src.success = 1", desc: "Positive EPA" }
+      wp: "Offense's win probability before the play"
+      wpa: "Win probability added by the play"
+      vegas_wp: "Win probability that also accounts for the pregame spread"
+      cp: "Completion probability of the pass (2006 on)"
+      cpoe: "Completion percentage over expected, in percentage points (2006 on)"
+      xpass: "Probability the play was a pass, given the situation"
+      pass_oe: "Pass rate over expected, in percentage points"
+      # players
+      passer_id: { sql: "src.passer_player_id", desc: "Passer's player_id" }
+      passer: { sql: "src.passer_player_name", desc: "Passer" }
+      rusher_id: { sql: "src.rusher_player_id", desc: "Ball carrier's player_id" }
+      rusher: { sql: "src.rusher_player_name", desc: "Ball carrier" }
+      receiver_id: { sql: "src.receiver_player_id", desc: "Targeted receiver's player_id" }
+      receiver: { sql: "src.receiver_player_name", desc: "Targeted receiver" }
+      kicker_id: { sql: "src.kicker_player_id", desc: "Kicker's player_id" }
+      kicker: { sql: "src.kicker_player_name", desc: "Kicker" }
+      sack_player_id: "player_id of the defender credited with the sack"
+      interception_player_id: "player_id of the defender who intercepted"
+
+  team_games:
+    description: "Each team's box-score stats for each game."
+    grain: "One row per team per game"
+    key: [game_id, team]
+    from: nfl_raw.stats_team_week
+    filter: "src.team is not null"   # one malformed source row with no team
+    columns:
+      game_id: "Game ID (links to games)"
+      season: "Season"
+      week: "Week"
+      season_type: "REG or POST"
+      team: "Team"
+      opponent: { sql: "src.opponent_team", desc: "Opponent" }
+      completions: "Completions"
+      attempts: "Pass attempts"
+      passing_yards: "Passing yards"
+      passing_tds: "Passing touchdowns"
+      interceptions: { sql: "src.passing_interceptions", desc: "Interceptions thrown" }
+      sacks_suffered: "Times sacked"
+      sack_yards_lost: "Yards lost to sacks"
+      passing_air_yards: "Air yards on all attempts"
+      passing_epa: "EPA on dropbacks"
+      carries: "Rushing attempts"
+      rushing_yards: "Rushing yards"
+      rushing_tds: "Rushing touchdowns"
+      rushing_epa: "EPA on runs"
+      fumbles_lost: { sql: "src.fumbles_lost_total", desc: "Fumbles lost" }
+      penalties: "Penalties"
+      penalty_yards: "Penalty yards"
+      def_sacks: "Sacks by the defense"
+      def_interceptions: "Interceptions by the defense"
+      def_tds: "Defensive touchdowns"
+      fg_made: "Field goals made"
+      fg_att: "Field goals attempted"
+      pat_made: "Extra points made"
+      pat_att: "Extra points attempted"
+      punts: { sql: "src.pt_att", desc: "Punts" }
+      punt_net_yards: { sql: "src.pt_net_yards", desc: "Net punting yards" }
+
+  player_games:
+    description: "Each player's box-score stats for each game they played."
+    grain: "One row per player per game"
+    key: [game_id, player_id]
+    from: nfl_raw.stats_player_week
+    filter: "src.player_id is not null"   # ~540 early-2000s rows of stats not credited to any player
+    columns:
+      game_id: "Game ID (links to games)"
+      player_id: "Player ID (links to players)"
+      player: { sql: "src.player_display_name", desc: "Player name" }
+      position: "Position"
+      season: "Season"
+      week: "Week"
+      season_type: "REG or POST"
+      team: "Team"
+      opponent: { sql: "src.opponent_team", desc: "Opponent" }
+      completions: "Completions"
+      attempts: "Pass attempts"
+      passing_yards: "Passing yards"
+      passing_tds: "Passing touchdowns"
+      interceptions: { sql: "src.passing_interceptions", desc: "Interceptions thrown" }
+      sacks_suffered: "Times sacked"
+      passing_air_yards: "Air yards on attempts"
+      passing_epa: "EPA on dropbacks"
+      passing_cpoe: "Completion percentage over expected"
+      carries: "Rushing attempts"
+      rushing_yards: "Rushing yards"
+      rushing_tds: "Rushing touchdowns"
+      rushing_epa: "EPA on runs"
+      targets: "Targets"
+      receptions: "Receptions"
+      receiving_yards: "Receiving yards"
+      receiving_tds: "Receiving touchdowns"
+      receiving_air_yards: "Air yards on targets"
+      receiving_yards_after_catch: "Yards after the catch"
+      receiving_epa: "EPA on targets"
+      target_share: "Share of the team's targets"
+      air_yards_share: "Share of the team's air yards"
+      fumbles_lost: { sql: "src.fumbles_lost_total", desc: "Fumbles lost" }
+      def_tackles_solo: "Solo tackles"
+      def_tackle_assists: "Assisted tackles"
+      def_tackles_for_loss: "Tackles for loss"
+      def_sacks: "Sacks"
+      def_qb_hits: "QB hits"
+      def_interceptions: "Interceptions"
+      def_pass_defended: "Passes defended"
+      def_fumbles_forced: "Fumbles forced"
+      def_tds: "Defensive touchdowns"
+      fg_made: "Field goals made"
+      fg_att: "Field goals attempted"
+      fg_long: "Longest field goal"
+      pat_made: "Extra points made"
+      pat_att: "Extra points attempted"
+      fantasy_points: "Fantasy points, standard scoring"
+      fantasy_points_ppr: "Fantasy points, PPR scoring"

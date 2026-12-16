@@ -1,0 +1,103 @@
+"""Check the built tables before anything gets published.
+
+Usage:  python pipeline/validate.py
+
+Each check is a query that returns the number of problem rows. ERROR checks
+must return 0 or the script exits non-zero (and publishing should stop).
+WARN checks are allowed a small tolerance and are just reported.
+"""
+import sys
+
+import duckdb
+
+from common import DB_PATH, load_spec, tables
+
+# Expected completed games per season: 31 teams through 2001, 32 since 2002,
+# a 17-game schedule from 2021, and 11 playoff games through 2019 (13 since).
+# 2022 had 271: Bills at Bengals (Jan 2, 2023) was canceled after Damar Hamlin's cardiac arrest.
+EXPECTED_GAMES = """
+    select season,
+      case when season <= 2001 then 248 when season <= 2020 then 256
+           when season = 2022 then 271 else 272 end as reg,
+      case when season <= 2019 then 11 else 13 end as post
+    from range(1999, (select max(season) from nfl.games) + 1) t(season)
+"""
+
+CHECKS = [
+    ("ERROR", "raw -> clean: plays only drops marker rows (no play type)", """
+        select (select count(*) from nfl_raw.play_by_play where nullif(play_type, '') is not null)
+             - (select count(*) from nfl.plays)""", 0),
+    # (severity, name, sql returning a count of bad rows, tolerance)
+    ("ERROR", "games: every completed season has the right number of games", f"""
+        with e as ({EXPECTED_GAMES}),
+        a as (select season,
+                count(*) filter (where game_type = 'REG' and home_score is not null) reg,
+                count(*) filter (where game_type <> 'REG' and home_score is not null) post
+              from nfl.games group by 1)
+        select count(*) from e join a using (season)
+        where e.season < (select max(season) from nfl.games)
+          and (a.reg <> e.reg or a.post <> e.post)""", 0),
+    ("ERROR", "games: result = home_score - away_score", """
+        select count(*) from nfl.games where result <> home_score - away_score""", 0),
+    ("ERROR", "games: final scores match the raw play-by-play", """
+        with pbp as (select game_id, max(total_home_score) h, max(total_away_score) a
+                     from nfl_raw.play_by_play group by 1)
+        select count(*) from nfl.games g join pbp using (game_id)
+        where g.home_score <> pbp.h or g.away_score <> pbp.a""", 0),
+    ("ERROR", "plays: every game_id exists in games", """
+        select count(*) from nfl.plays where game_id not in (select game_id from nfl.games)""", 0),
+    ("ERROR", "team_games: every game_id exists in games", """
+        select count(*) from nfl.team_games where game_id not in (select game_id from nfl.games)""", 0),
+    ("ERROR", "player_games: every game_id exists in games", """
+        select count(*) from nfl.player_games where game_id not in (select game_id from nfl.games)""", 0),
+    ("ERROR", "team codes: every team code exists in teams", """
+        select count(*) from (
+          select home_team t from nfl.games union select away_team from nfl.games
+          union select posteam from nfl.plays union select defteam from nfl.plays
+          union select team from nfl.team_games union select opponent from nfl.team_games
+          union select team from nfl.player_games
+        ) where t is not null and t not in (select team from nfl.teams)""", 0),
+    # nflverse has no play-by-play for these three games; anything beyond them is a new gap.
+    ("ERROR", "plays: every completed game has plays (except 3 known source gaps)", """
+        select count(*) from nfl.games
+        where home_score is not null and game_id not in (select distinct game_id from nfl.plays)
+          and game_id not in ('1999_01_BAL_STL', '2000_03_SD_KC', '2000_06_BUF_MIA')""", 0),
+    ("WARN", "plays: games with an unusual number of plays (<110 or >250)", """
+        select count(*) from (select game_id, count(*) n from nfl.plays group by 1) where n < 110 or n > 250""", 5),
+    ("WARN", "plays: pass and run plays missing EPA", """
+        select count(*) from nfl.plays where play_type in ('pass', 'run') and epa is null""", 500),
+    ("WARN", "plays: player IDs missing from players", """
+        select count(distinct id) from (
+          select passer_id id from nfl.plays union select rusher_id from nfl.plays
+          union select receiver_id from nfl.plays union select kicker_id from nfl.plays
+        ) where id is not null and id not in (select player_id from nfl.players)""", 10),
+    ("WARN", "player_games: player IDs missing from players", """
+        select count(distinct player_id) from nfl.player_games
+        where player_id not in (select player_id from nfl.players)""", 10),
+]
+
+
+def key_checks(spec):
+    # Only clean tables promise a key; raw tables are kept exactly as published.
+    for schema, name, t in tables(spec, "clean"):
+        k = ", ".join(t["key"])
+        nulls = " or ".join(f"{c} is null" for c in t["key"])
+        yield ("ERROR", f"{schema}.{name}: key ({k}) is unique and never empty",
+               f"select (count(*) - count(distinct ({k}))) + count(*) filter (where {nulls}) from {schema}.{name}", 0)
+
+
+def main():
+    con = duckdb.connect(DB_PATH, read_only=True)
+    failed = 0
+    for severity, name, sql, tolerance in [*key_checks(load_spec()), *CHECKS]:
+        bad = con.execute(sql).fetchone()[0]
+        ok = bad <= tolerance
+        mark = "ok  " if bad == 0 else ("warn" if ok else ("FAIL" if severity == "ERROR" else "WARN"))
+        print(f"[{mark}] {name}" + (f"  -> {bad:,}" if bad else ""))
+        failed += (not ok) and severity == "ERROR"
+    print("\nall checks passed" if not failed else f"\n{failed} check(s) failed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
