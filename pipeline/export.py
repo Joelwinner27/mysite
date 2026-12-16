@@ -4,7 +4,10 @@ Usage:  python pipeline/export.py
 
 Output (in the data folder, not the repo):
   out/web/<schema>/<table>.parquet            one file per table
-  out/web/<schema>/<table>/<season>.parquet   tables with partition_by, one file per season
+  out/web/<schema>/<table>/season=<season>/data.parquet
+                                              tables with partition_by, one file per season. The
+                                              season=<value> folder lets DuckDB skip seasons a query
+                                              filters out without opening their files (hive_partitioning).
   out/web/catalog.json                        what the website reads to find and describe every table
 And in the repo:
   pipeline/DATA-DICTIONARY.md                 human-readable version of the catalog
@@ -36,9 +39,9 @@ def export_table(con, schema, name, t):
         con.execute(f"copy (select * from {schema}.{name}{order}) to '{WEB}/{rel}' ({PARQUET})")
         return [rel]
     files = []
-    os.makedirs(f"{WEB}/{schema}/{name}", exist_ok=True)
     for (value,) in con.execute(f"select distinct {part} from {schema}.{name} order by 1").fetchall():
-        rel = f"{schema}/{name}/{value}.parquet"
+        rel = f"{schema}/{name}/{part}={value}/data.parquet"
+        os.makedirs(os.path.dirname(f"{WEB}/{rel}"), exist_ok=True)
         con.execute(f"copy (select * from {schema}.{name} where {part} = {value}{order}) to '{WEB}/{rel}' ({PARQUET})")
         files.append(rel)
     return files
@@ -64,7 +67,7 @@ def main():
         rows = con.execute(f"select count(*) from {schema}.{name}").fetchone()[0]
         catalog["schemas"].setdefault(schema, {})[name] = {
             "layer": t["layer"], "description": t["description"], "grain": t["grain"],
-            "key": t.get("key", []), "built_from": built_from,
+            "key": t.get("key", []), "built_from": built_from, "partition_by": t.get("partition_by"),
             "rows": rows, "bytes": size, "files": files,
             "columns": [{"name": c, "type": ty, "description": descs.get(c, "")} for c, ty in types],
         }

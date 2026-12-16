@@ -24,7 +24,14 @@ tags: [sports, nfl, football, duckdb, parquet]
 
 Built from [nflverse](https://github.com/nflverse/nflverse-data) data (CC-BY 4.0) by the pipeline in
 [Joelwinner27/mysite](https://github.com/Joelwinner27/mysite/tree/main/pipeline), and queried live at joelwinner.org.
-`catalog.json` lists every table, its files and columns.
+`catalog.json` lists every table, its files and columns. Tables split by season sit in
+`season=<year>/` folders, so DuckDB skips the seasons a query filters out:
+
+```sql
+select passer, avg(epa) from read_parquet(
+  'hf://datasets/Joelwin18/sports-data/nfl/plays/*/*.parquet', hive_partitioning = true)
+where season >= 2020 and is_pass group by passer
+```
 
 """
 

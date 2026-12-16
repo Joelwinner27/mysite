@@ -230,3 +230,12 @@ New checks: wins + losses + ties = games; league-wide points for = points agains
 - **2025 decisions:** extra points 95.8% good, two-point tries 46.2%, field goals 86.3%, 4th-down go attempts converted 55.2%. Teams punted 2,042 times and went for it 931 times.
 - **What tracks winning best?** Across 1999–2025, a season's win percentage correlates **0.91** with point differential, **0.89** with net EPA per play, **0.88** with the margin rating and **0.61** with turnover margin.
 - **Super Bowl winners aren't usually the best regular-season team.** Of the last 8, only the 2025 Seahawks finished first in the rating; the 2023 Chiefs were 7th with a −7 turnover margin.
+
+## Phase 5: queries in the browser
+
+### 2026-12-16: Making browser queries fast
+
+The site's Data Room runs DuckDB in the visitor's browser and reads the Parquet files straight from Hugging Face, fetching only the parts a query needs. The first version took about 9 seconds for "best QBs on 3rd and long since 2015", and 74 on one machine. The data wasn't the problem (a full 15 MB season downloads in under a second). The number of requests was: DuckDB in the browser makes them one at a time, at about 0.2 seconds each.
+
+- **Skip the redirect.** Every Hugging Face file address redirects to a download server, doubling each request. The page now looks up the final addresses once per table, all in parallel, and DuckDB goes straight there. They expire after an hour, so the page looks them up again after that. 9.3 s → 4.9 s, and a repeat run 0.1 s.
+- **Season folders.** Per-season files moved from `plays/2015.parquet` to `plays/season=2015/data.parquet`. With `hive_partitioning`, DuckDB reads the season from the folder name and skips files a `where season >= 2015` rules out without opening them. Before, it opened all 28 files to check.

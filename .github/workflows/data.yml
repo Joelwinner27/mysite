@@ -127,7 +127,8 @@ jobs:
         run: |
           if [ -z "$HF_REPO" ]; then echo "Upload skipped: set the HF_REPO repo variable."; exit 0; fi
           python pipeline/upload.py --card-only     # writes the dataset's front page (README.md)
-          hf upload "$HF_REPO" "$SPORTS_DATA/out/web" . --repo-type dataset \
+          # --delete removes Parquet files that are no longer exported (unchanged ones are kept)
+          hf upload "$HF_REPO" "$SPORTS_DATA/out/web" . --repo-type dataset --delete "*.parquet" \
             --commit-message "Data update $(date -u +%F) from ${GITHUB_SHA::7}"
 
       - name: Summary
