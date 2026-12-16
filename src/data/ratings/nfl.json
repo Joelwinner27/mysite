@@ -1,7 +1,7 @@
 {
  "league": "nfl",
  "season": 2026,
- "updated": "2026-12-15T06:03:14-0500",
+ "updated": "2026-12-16T06:00:08-0500",
  "through": {
   "stype": 2,
   "week": 14
@@ -413,7 +413,7 @@
    "away_name": "49ers",
    "model": 16.8,
    "home_wp": 0.077,
-   "vegas": 11.5
+   "vegas": 10.5
   },
   {
    "id": "401873125",
@@ -441,7 +441,7 @@
    "away_name": "Bears",
    "model": -2.3,
    "home_wp": 0.577,
-   "vegas": -2.5
+   "vegas": -3.0
   },
   {
    "id": "401873133",
@@ -483,7 +483,7 @@
    "away_name": "Browns",
    "model": 0.6,
    "home_wp": 0.481,
-   "vegas": -2.5
+   "vegas": -3.0
   },
   {
    "id": "401873128",
@@ -553,7 +553,7 @@
    "away_name": "Jaguars",
    "model": 7.0,
    "home_wp": 0.277,
-   "vegas": -1.5
+   "vegas": -3.5
   },
   {
    "id": "401873135",
@@ -567,7 +567,7 @@
    "away_name": "Jets",
    "model": 4.2,
    "home_wp": 0.36,
-   "vegas": 3.5
+   "vegas": 4.5
   },
   {
    "id": "401873137",
@@ -609,7 +609,7 @@
    "away_name": "Lions",
    "model": -1.2,
    "home_wp": 0.541,
-   "vegas": -3.5
+   "vegas": -4.5
   },
   {
    "id": "401873139",
@@ -637,7 +637,7 @@
    "away_name": "Texans",
    "model": 9.1,
    "home_wp": 0.22,
-   "vegas": null
+   "vegas": 6.5
   },
   {
    "id": "401873141",
@@ -651,7 +651,7 @@
    "away_name": "Packers",
    "model": -6.3,
    "home_wp": 0.703,
-   "vegas": null
+   "vegas": -4.5
   },
   {
    "id": "401873142",
@@ -665,7 +665,7 @@
    "away_name": "Bills",
    "model": 3.5,
    "home_wp": 0.382,
-   "vegas": null
+   "vegas": 2.5
   },
   {
    "id": "401873143",
@@ -679,7 +679,7 @@
    "away_name": "Rams",
    "model": -4.8,
    "home_wp": 0.658,
-   "vegas": null
+   "vegas": -4.5
   },
   {
    "id": "401873145",
@@ -693,7 +693,7 @@
    "away_name": "Bengals",
    "model": 10.4,
    "home_wp": 0.189,
-   "vegas": null
+   "vegas": 7.5
   },
   {
    "id": "401873147",
@@ -707,7 +707,7 @@
    "away_name": "Commanders",
    "model": -9.2,
    "home_wp": 0.783,
-   "vegas": null
+   "vegas": -6.5
   },
   {
    "id": "401873146",
@@ -721,7 +721,7 @@
    "away_name": "Buccaneers",
    "model": 4.4,
    "home_wp": 0.353,
-   "vegas": null
+   "vegas": 3.5
   },
   {
    "id": "401873150",
@@ -735,7 +735,7 @@
    "away_name": "Chargers",
    "model": -0.6,
    "home_wp": 0.521,
-   "vegas": null
+   "vegas": 3.5
   },
   {
    "id": "401873148",
@@ -749,7 +749,7 @@
    "away_name": "Cardinals",
    "model": -4.1,
    "home_wp": 0.637,
-   "vegas": null
+   "vegas": -3.5
   },
   {
    "id": "401873151",
@@ -763,7 +763,7 @@
    "away_name": "Patriots",
    "model": 5.5,
    "home_wp": 0.319,
-   "vegas": null
+   "vegas": -2.5
   },
   {
    "id": "401873144",
@@ -777,7 +777,7 @@
    "away_name": "Panthers",
    "model": -2.5,
    "home_wp": 0.584,
-   "vegas": null
+   "vegas": -1.5
   },
   {
    "id": "401873149",
@@ -791,7 +791,7 @@
    "away_name": "Browns",
    "model": 2.9,
    "home_wp": 0.404,
-   "vegas": null
+   "vegas": -2.5
   },
   {
    "id": "401873152",
@@ -805,7 +805,7 @@
    "away_name": "Titans",
    "model": -5.0,
    "home_wp": 0.663,
-   "vegas": null
+   "vegas": -2.5
   },
   {
    "id": "401873153",
@@ -819,7 +819,7 @@
    "away_name": "49ers",
    "model": 1.9,
    "home_wp": 0.435,
-   "vegas": null
+   "vegas": 2.5
   },
   {
    "id": "401873154",
@@ -833,7 +833,7 @@
    "away_name": "Jaguars",
    "model": 10.7,
    "home_wp": 0.182,
-   "vegas": null
+   "vegas": 3.5
   },
   {
    "id": "401873155",
@@ -847,7 +847,7 @@
    "away_name": "Giants",
    "model": -8.8,
    "home_wp": 0.772,
-   "vegas": null
+   "vegas": -6.5
   }
  ],
  "last_week": [
