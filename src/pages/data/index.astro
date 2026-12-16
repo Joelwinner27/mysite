@@ -126,6 +126,9 @@ order by season`,
           <button type="button" class="ghost kicker" id="share" disabled>Copy link</button>
           <button type="button" class="ghost kicker" id="csv" disabled>Download CSV</button>
         </div>
+        <p class="dialect">
+          Queries use <a href="https://duckdb.org/docs/stable/sql/introduction">DuckDB SQL</a>.
+        </p>
 
         <div id="out" class="out" aria-live="polite">
           <div class="empty">
@@ -471,9 +474,12 @@ order by season`,
   }
   #room textarea:focus-visible { outline: 2px solid var(--color-press); outline-offset: 2px; }
 
-  #room .bar-row { display: flex; align-items: center; gap: .75rem; margin: .75rem 0 2rem; flex-wrap: wrap; }
+  #room .bar-row { display: flex; align-items: center; gap: .75rem; margin: .75rem 0 .75rem; flex-wrap: wrap; }
   #room .spacer { flex: 1; }
   #room .hint { color: var(--color-muted); }
+  #room .dialect { font-size: .875rem; line-height: 1.25rem; color: var(--color-muted); max-width: 42rem; margin-bottom: 2rem; text-wrap: pretty; }
+  #room .dialect a { color: var(--color-ink); text-decoration: underline; text-underline-offset: 2px; transition: color 300ms var(--ease-base); }
+  #room .dialect a:hover { color: var(--color-press); }
   #room .run {
     font-family: var(--font-headline); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; font-size: 1rem; line-height: 1.5rem;
     background: var(--color-ink); color: var(--color-paper); border: 1px solid var(--color-ink); padding: .5rem .75rem; cursor: pointer;
