@@ -5,7 +5,9 @@ Usage:  python pipeline/build.py
 Writes one DuckDB file (sports.duckdb):
   nfl_raw.*  tables, exact copies of the downloaded files (bronze)
   nfl.*      views on top of nfl_raw that select, rename, type and filter (silver)
+  nfl.*      tables computed by scripts from the clean views, e.g. ratings (gold)
 """
+import importlib
 import os
 import sys
 import time
@@ -37,6 +39,23 @@ def build_clean(con, schema, name, t):
         con.execute(f"comment on column {schema}.{name}.\"{col}\" is $${c['desc']}$$")
 
 
+_ran = set()
+
+
+def build_derived(con, schema, name, t):
+    """Run the table's script once (one script can create several tables), then check and document."""
+    script = t["built_by"]
+    if script not in _ran:
+        importlib.import_module(script).build(con)
+        _ran.add(script)
+    actual = [c for (c, *_) in con.execute(f"describe {schema}.{name}").fetchall()]
+    if actual != list(t["columns"]):
+        raise SystemExit(f"{schema}.{name}: columns {actual} don't match tables.yml {list(t['columns'])}")
+    con.execute(f"comment on table {schema}.{name} is $${t['description']}$$")
+    for col, c in t["columns"].items():
+        con.execute(f"comment on column {schema}.{name}.\"{col}\" is $${c['desc']}$$")
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     tmp = DB_PATH + ".building"
@@ -46,13 +65,13 @@ def main():
     spec = load_spec()
     for schema in spec:
         con.execute(f"create schema if not exists {schema}")
-    for layer, build in (("raw", build_raw), ("clean", build_clean)):
+    for layer, build in (("raw", build_raw), ("clean", build_clean), ("derived", build_derived)):
         for schema, name, t in tables(spec, layer):
             started = time.time()
             build(con, schema, name, t)
             n = con.execute(f"select count(*) from {schema}.{name}").fetchone()[0]
             ncols = len(con.execute(f"describe {schema}.{name}").fetchall())
-            kind = "table" if layer == "raw" else "view "
+            kind = "view " if layer == "clean" else "table"
             print(f"{kind} {schema + '.' + name:28} {n:>10,} rows  {ncols:>3} cols  {time.time() - started:5.1f}s")
     con.close()
     os.replace(tmp, DB_PATH)  # only replace the real database once everything built

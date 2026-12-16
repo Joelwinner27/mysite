@@ -136,3 +136,48 @@ The first query written against the raw layer (the longest drives of 2025) came 
 2. **Drive times are text.** `drive_time_of_possession` is stored as `'9:54'`, so `max()` compares alphabetically and `'9:54'` beats `'10:30'`. The query reported a 9:54 drive as the longest; converting to seconds found the real one, a **12:01** Vikings touchdown drive against Washington in week 14.
 
 Neither problem exists in the clean layer, which is exactly its job. Raw is for when you need a column the clean tables don't have, with care.
+
+## Phase 2: ratings history
+
+### 2026-12-15: Rebuilding the live model without its code
+
+The site's power ratings had been live for two days, computed on the Pi by a separate project. Its code isn't in this repo, so the first step was to rebuild the model from what the Ratings page says it does:
+
+- home margin = home field + home rating − away rating, for every game played this season;
+- the ratings and home field are whatever minimizes the sum of squared misses (least squares);
+- neutral-site games get no home field.
+
+Two details had to be inferred. **Ratings average zero** ("points better than an average team"): with 32 team columns that always sum to zero, the system is one short of full rank, and NumPy's minimum-norm least-squares answer is exactly the zero-average one. **The typical miss is σ = √(SSE / (games − 33))**: one degree of freedom per team plus home field. That gives the live page's 11.76 exactly; dividing by games alone would give 10.79.
+
+The check against the live file for 2026 through week 14:
+
+| | Live site | Rebuilt |
+|---|---|---|
+| Games | 208 | 208 |
+| Home field | +0.95 | +0.95 |
+| Sum of squared misses | 24,220 | 24,220 |
+| Typical miss | 11.76 | 11.76 |
+| Largest rating difference, 32 teams | | 0.005 points (rounding) |
+| Week 14 predictions, 15 games | | within 0.05 points and 0.05% win chance |
+
+One snag on the way: the live file uses ESPN's team codes (`LAR`) and the database uses nflverse's (`LA`).
+
+### 2026-12-15: Three tables, built to hold more than one rating system
+
+- **`nfl.rating_systems`:** one row per system (name, method, units, when it went live).
+- **`nfl.ratings`:** every team's rating after every week of every season, **long format** with a `system` column, so a new rating system is new rows, never new columns.
+- **`nfl.predictions`:** every game's predicted margin and win chance from the ratings *before* that week, graded against the result and the closing Vegas spread.
+
+The history is honest: ratings "after week W" use only games through week W, and each prediction uses only the ratings from before its week, exactly what the live model would have published. Every row has `is_backfill`, so rebuilt history and live-published numbers can be told apart once the Pi starts writing live rows.
+
+Result: **18,689 weekly team ratings and 7,040 graded predictions**, 1999–2026. Each season starts from scratch, like the live model, so week 1 has no predictions. Playoff games are included in the fit, continuing the week count.
+
+New checks: every week's ratings average zero, every completed game after week 1 has a prediction, and **the rebuilt 2026 week-14 ratings must match the live file**, so the database and the site can't quietly disagree.
+
+### 2026-12-15: What the history shows
+
+- **The model vs. Vegas** (weeks 4 on): it picks the winner **56–69%** of the time depending on the season, and beats the spread about **half** the time (41.6% to 56.0%). Its average miss is about a point worse than the closing line every season. That's about right for one number per team against a market.
+- **Best regular seasons since 1999:** 2007 Patriots **+20.1**, then the 2019 Ravens (+15.6), 2010 Patriots (+15.4) and 2024 Lions (+13.8).
+- **The early-season problem.** Week 3 predictions miss by **27.6 points** on average, more than double any other week. After week 2 there are 32 games and 33 unknowns (32 teams plus home field), so least squares can fit every game *exactly*, and it does: the biggest rating averages 44 points and once reached **80**. By week 4 it settles, but the model isn't trustworthy until about week 6, when its average miss gets within 2 points of Vegas. From week 11 on it's within a point.
+
+That last one is a property of the model, not the rebuild, and the live version will do the same next September. The rebuild deliberately keeps it, because the point is an honest track record. It's also the natural reason for a second rating system, for example one that starts each season from last year's ratings, which the long-format `ratings` table is built to hold side by side.

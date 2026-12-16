@@ -73,3 +73,31 @@ select game_id, posteam, top as time_of_possession, plays, result
 from drives
 order by cast(split_part(top, ':', 1) as int) * 60 + cast(split_part(top, ':', 2) as int) desc
 limit 5
+---
+-- How good is the margin_ls rating model? Pick accuracy and average miss vs Vegas, by season (weeks 4+)
+select season, count(*) as games,
+       round(100 * avg(correct_pick::int), 1) as picked_winner_pct,
+       round(100 * avg(beat_spread::int), 1) as beat_spread_pct,
+       round(avg(abs(error)), 2) as model_avg_miss,
+       round(avg(abs(actual_margin - spread_line)), 2) as vegas_avg_miss
+from nfl.predictions
+where system = 'margin_ls' and week >= 4
+group by season
+order by season
+---
+-- When does the model become useful? Average miss by week of the season, all seasons
+select week, count(*) as games,
+       round(avg(abs(error)), 2) as model_avg_miss,
+       round(avg(abs(actual_margin - spread_line)), 2) as vegas_avg_miss
+from nfl.predictions
+where system = 'margin_ls' and week <= 18
+group by week
+order by week
+---
+-- Best regular-season teams since 1999, by final regular-season rating
+with last_reg as (select season, max(week) as week from nfl.ratings where stage = 'REG' group by season)
+select r.season, t.name, round(r.rating, 1) as rating, r.games
+from nfl.ratings r join last_reg using (season, week) join nfl.teams t using (team)
+where r.system = 'margin_ls'
+order by r.rating desc
+limit 10

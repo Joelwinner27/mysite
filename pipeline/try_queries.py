@@ -32,10 +32,10 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8")
     path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "sample_queries.sql")
     con = connect()
-    for stmt in open(path, encoding="utf-8").read().split("\n---\n"):
+    for stmt in open(path, encoding="utf-8-sig").read().split("\n---\n"):
         if not stmt.strip():
             continue
-        title = [l for l in stmt.splitlines() if l.startswith("--")][-1]
+        title = ([l for l in stmt.splitlines() if l.startswith("--")] or ["-- (query)"])[-1]
         started = time.time()
         rel = con.sql(stmt)
         print(f"\n{title}")

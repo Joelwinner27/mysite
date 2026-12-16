@@ -5,6 +5,8 @@
 #              Built as tables. `columns: all`.
 #   nfl.*      CLEAN. The useful columns, renamed, typed and filtered. Built as VIEWS on top of
 #              the raw tables, so the raw data is the only copy and every cleaning step is SQL.
+#   nfl.*      DERIVED (gold). Computed by a script from the clean tables (`built_by:` names
+#              the script, e.g. ratings). The YAML documents their columns.
 #
 # In a clean table each column is either
 #   name: "description"                          (copied from the raw column of the same name)
@@ -319,3 +321,58 @@ nfl:
       pat_att: "Extra points attempted"
       fantasy_points: "Fantasy points, standard scoring"
       fantasy_points_ppr: "Fantasy points, PPR scoring"
+
+  # ── Derived (gold): computed by a script from the clean tables, not copied from a source ──
+
+  rating_systems:
+    description: "Each rating system in nfl.ratings: what it measures and how it works."
+    grain: "One row per rating system"
+    key: [system]
+    built_by: ratings_margin_ls
+    columns:
+      system: "Short ID used in nfl.ratings and nfl.predictions (e.g. margin_ls)"
+      name: "Display name"
+      description: "How the system works"
+      unit: "What a rating is measured in"
+      live_since: "When the system started publishing live on the site"
+      page: "Page on joelwinner.org that shows it"
+
+  ratings:
+    description: "Team ratings after every week of every season since 1999, for every rating system. Long format: one row per system, so new systems are new rows."
+    grain: "One row per system per team per week"
+    key: [system, season, week, team]
+    built_by: ratings_margin_ls
+    columns:
+      system: "Rating system (links to rating_systems)"
+      season: "Season"
+      week: "Ratings after this week's games (uses only games through this week)"
+      stage: "REG or POST"
+      team: "Team code (links to teams)"
+      rating: "The rating. For margin_ls: points better (+) or worse (-) than an average team on a neutral field"
+      rank: "Rank that week, 1 = best"
+      games: "Games the team had played so far"
+      hfa: "Home-field advantage fit that week, in points"
+      sigma: "Typical miss that week, in points (empty until there are more games than teams + 1)"
+      is_backfill: "True if rebuilt after the fact; false if published live on the site that week"
+
+  predictions:
+    description: "Every game's prediction from the ratings before it was played, graded against the result and the Vegas line."
+    grain: "One row per system per game"
+    key: [system, game_id]
+    built_by: ratings_margin_ls
+    columns:
+      system: "Rating system (links to rating_systems)"
+      game_id: "Game ID (links to games)"
+      season: "Season"
+      week: "Week"
+      home_team: "Home team"
+      away_team: "Away team"
+      neutral_site: "Played at a neutral site (no home field)"
+      predicted_margin: "Predicted home margin from the ratings before this week: positive = home team favored"
+      home_win_prob: "Predicted chance the home team wins"
+      spread_line: "Closing Vegas spread from the home side: positive = home team favored (same sign as predicted_margin)"
+      actual_margin: "Actual home margin"
+      error: "actual_margin - predicted_margin"
+      correct_pick: "Picked the winner (empty for ties and pick'ems)"
+      beat_spread: "The model's side covered the Vegas spread (empty for pushes or no line)"
+      is_backfill: "True if rebuilt after the fact; false if published live before the game"

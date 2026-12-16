@@ -6,11 +6,13 @@ Each check is a query that returns the number of problem rows. ERROR checks
 must return 0 or the script exits non-zero (and publishing should stop).
 WARN checks are allowed a small tolerance and are just reported.
 """
+import json
+import os
 import sys
 
 import duckdb
 
-from common import DB_PATH, load_spec, tables
+from common import DB_PATH, HERE, load_spec, tables
 
 # Expected completed games per season: 31 teams through 2001, 32 since 2002,
 # a 17-game schedule from 2021, and 11 playoff games through 2019 (13 since).
@@ -64,6 +66,15 @@ CHECKS = [
           and game_id not in ('1999_01_BAL_STL', '2000_03_SD_KC', '2000_06_BUF_MIA')""", 0),
     ("WARN", "plays: games with an unusual number of plays (<110 or >250)", """
         select count(*) from (select game_id, count(*) n from nfl.plays group by 1) where n < 110 or n > 250""", 5),
+    ("ERROR", "ratings: every week's ratings average zero (an average team is 0)", """
+        select count(*) from (select system, season, week, avg(rating) a from nfl.ratings group by all)
+        where abs(a) > 0.01""", 0),
+    ("ERROR", "ratings: every team code exists in teams", """
+        select count(*) from nfl.ratings where team not in (select team from nfl.teams)""", 0),
+    ("ERROR", "predictions: one per completed game after week 1, per system", """
+        select (select count(*) from nfl.games g
+                where home_score is not null and week > 1) * (select count(*) from nfl.rating_systems)
+             - (select count(*) from nfl.predictions)""", 0),
     ("WARN", "plays: pass and run plays missing EPA", """
         select count(*) from nfl.plays where play_type in ('pass', 'run') and epa is null""", 500),
     ("WARN", "plays: player IDs missing from players", """
@@ -78,12 +89,32 @@ CHECKS = [
 
 
 def key_checks(spec):
-    # Only clean tables promise a key; raw tables are kept exactly as published.
-    for schema, name, t in tables(spec, "clean"):
+    # Clean and derived tables promise a key; raw tables are kept exactly as published.
+    for schema, name, t in [*tables(spec, "clean"), *tables(spec, "derived")]:
         k = ", ".join(t["key"])
         nulls = " or ".join(f"{c} is null" for c in t["key"])
         yield ("ERROR", f"{schema}.{name}: key ({k}) is unique and never empty",
                f"select (count(*) - count(distinct ({k}))) + count(*) filter (where {nulls}) from {schema}.{name}", 0)
+
+
+def live_ratings_match(con):
+    """The rebuilt margin_ls ratings must equal what the site published for the same week."""
+    path = os.path.join(HERE, "..", "src", "data", "ratings", "nfl.json")
+    if not os.path.exists(path):
+        print("[skip] ratings: no live nfl.json to compare against")
+        return 0
+    live = json.load(open(path, encoding="utf-8"))
+    if live["through"]["stype"] != 2:  # the live file only says "week N" for the regular season
+        print("[skip] ratings: live file is in the playoffs; compare by hand")
+        return 0
+    ours = dict(con.execute("select team, rating from nfl.ratings where system = 'margin_ls' and season = ? and week = ?",
+                            [live["season"], live["through"]["week"]]).fetchall())
+    codes = {"LAR": "LA", "WSH": "WAS"}
+    worst = max(abs(r["rating"] - ours.get(codes.get(r["abbr"], r["abbr"]), 99)) for r in live["ratings"])
+    ok = worst < 0.06
+    print(f"[{'ok  ' if ok else 'FAIL'}] ratings: {live['season']} week {live['through']['week']} matches the live site"
+          + ("" if ok else f"  -> off by {worst:.2f}"))
+    return 0 if ok else 1
 
 
 def main():
@@ -95,6 +126,7 @@ def main():
         mark = "ok  " if bad == 0 else ("warn" if ok else ("FAIL" if severity == "ERROR" else "WARN"))
         print(f"[{mark}] {name}" + (f"  -> {bad:,}" if bad else ""))
         failed += (not ok) and severity == "ERROR"
+    failed += live_ratings_match(con)
     print("\nall checks passed" if not failed else f"\n{failed} check(s) failed")
     return 1 if failed else 0
 

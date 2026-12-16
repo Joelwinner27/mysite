@@ -12,9 +12,9 @@ DB_PATH = f"{OUT}/sports.duckdb"
 def load_spec():
     """Return {schema: {table: spec}}.
 
-    Each table gets a `layer`: "raw" (has `source`, all columns kept as-is) or
-    "clean" (has `from`, an explicit column list). Clean columns are normalized
-    to {sql, desc}.
+    Each table gets a `layer`: "raw" (has `source`, all columns kept as-is),
+    "clean" (has `from`, an explicit column list) or "derived" (has `built_by`,
+    a script in this folder that creates it). Columns are normalized to {sql, desc}.
     """
     with open(os.path.join(HERE, "tables.yml"), encoding="utf-8") as f:
         spec = yaml.safe_load(f)
@@ -25,7 +25,7 @@ def load_spec():
                 # raw files for nfl_raw live in raw/nfl/...
                 t["path"] = f"{RAW}/{schema.removesuffix('_raw')}/{t['source']}"
                 continue
-            t["layer"] = "clean"
+            t["layer"] = "derived" if t.get("built_by") else "clean"
             cols = {}
             for col, v in t["columns"].items():
                 if isinstance(v, str):
