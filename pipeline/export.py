@@ -20,7 +20,7 @@ import sys
 
 import duckdb
 
-from common import DB_PATH, HERE, OUT, load_spec, tables
+from common import DB_PATH, HERE, OUT, connect, load_spec, tables
 
 WEB = f"{OUT}/web"
 # Smaller row groups let the browser fetch just the slice a query needs.
@@ -47,7 +47,7 @@ def export_table(con, schema, name, t):
 def main():
     if os.path.exists(WEB):
         shutil.rmtree(WEB)
-    con = duckdb.connect(DB_PATH, read_only=True)
+    con = connect(read_only=True)
     spec = load_spec()
     catalog = {"generated": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
                "credit": "NFL data from nflverse (CC-BY-4.0)", "schemas": {}}

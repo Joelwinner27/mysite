@@ -12,7 +12,7 @@ import sys
 
 import duckdb
 
-from common import DB_PATH, HERE, load_spec, tables
+from common import DB_PATH, HERE, connect, load_spec, tables
 
 # Expected completed games per season: 31 teams through 2001, 32 since 2002,
 # a 17-game schedule from 2021, and 11 playoff games through 2019 (13 since).
@@ -123,6 +123,16 @@ def live_ratings_match(con):
     if live["through"]["stype"] != 2:  # the live file only says "week N" for the regular season
         print("[skip] ratings: live file is in the playoffs; compare by hand")
         return 0
+    # The live file fits every finished game. It's a clean "after week N" only when no later
+    # game is final yet; and nflverse may not have the newest game yet. Compare only when the
+    # games line up exactly.
+    ours_games = con.execute("""select count(*) from nfl.games where season = ? and game_type = 'REG'
+                                and home_score is not null and week <= ?""",
+                             [live["season"], live["through"]["week"]]).fetchone()[0]
+    if ours_games != live["games"]:
+        print(f"[skip] ratings: live file has {live['games']} games, the database {ours_games} through week "
+              f"{live['through']['week']} (mid-week file or nflverse not caught up); compared on the next clean week")
+        return 0
     ours = dict(con.execute("select team, rating from nfl.ratings where system = 'margin_ls' and season = ? and week = ?",
                             [live["season"], live["through"]["week"]]).fetchall())
     codes = {"LAR": "LA", "WSH": "WAS"}
@@ -134,7 +144,7 @@ def live_ratings_match(con):
 
 
 def main():
-    con = duckdb.connect(DB_PATH, read_only=True)
+    con = connect(read_only=True)
     failed = 0
     for severity, name, sql, tolerance in [*key_checks(load_spec()), *CHECKS]:
         bad = con.execute(sql).fetchone()[0]

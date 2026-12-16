@@ -319,7 +319,7 @@ Each rating system in nfl.ratings: what it measures and how it works.
 
 ## `nfl.ratings`
 
-Team ratings after every week of every season since 1999, for every rating system. Long format: one row per system, so new systems are new rows.
+Team ratings after every week of every season since 1999 (from week 3, when there are enough games to pin them down), for every rating system. Long format: one row per system, so new systems are new rows.
 
 - **One row per:** system per team per week
 - **Key:** `system, season, week, team`

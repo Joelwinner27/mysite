@@ -1,0 +1,137 @@
+# The daily sports-database update, run on GitHub's servers (free for public repos).
+#
+# Started by the Raspberry Pi's 6 AM ratings push (it changes src/data/ratings/nfl.json),
+# with a daily schedule as a backup, and by hand from the Actions tab ("Run workflow").
+# Steps: recover the published ratings from git history, download the nflverse files that
+# changed, and if anything did: rebuild, validate (stop on any failure), export, upload to
+# Hugging Face. Raw downloads are kept between runs in the Actions cache, so a normal run
+# only downloads the current season's files.
+#
+# Upload needs, in Settings -> Secrets and variables -> Actions:
+#   secret   HF_TOKEN   a Hugging Face token with write access
+#   variable HF_REPO    the dataset, e.g. yourname/sports-data
+# Without them everything else still runs and the upload step says it skipped.
+name: Sports data
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - src/data/ratings/nfl.json
+      - pipeline/**
+      - .github/workflows/data.yml
+  schedule:
+    - cron: "0 13 * * *"   # 13:00 UTC = 8 AM Eastern (9 AM in summer), backup to the Pi's push
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Rebuild even if no data changed
+        type: boolean
+        default: false
+
+concurrency:
+  group: sports-data
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      SPORTS_DATA: ${{ github.workspace }}/../sports-data
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # full history: live_snapshots.py reads every published nfl.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+
+      - run: pip install -r pipeline/requirements.txt
+
+      - name: Restore raw downloads and live snapshots from the last run
+        id: restore
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ env.SPORTS_DATA }}/raw
+            ${{ env.SPORTS_DATA }}/live
+          key: nfl-raw-${{ github.run_id }}
+          restore-keys: nfl-raw-
+
+      - name: Published ratings, from git history
+        id: live
+        run: |
+          set +e
+          python pipeline/live_snapshots.py; rc=$?
+          [ $rc -eq 0 ] || [ $rc -eq 3 ] || exit $rc
+          echo "new=$([ $rc -eq 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Download changed nflverse files
+        id: fetch
+        run: |
+          set +e
+          python pipeline/fetch.py; rc=$?
+          [ $rc -eq 0 ] || [ $rc -eq 3 ] || exit $rc
+          echo "new=$([ $rc -eq 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Decide whether to rebuild
+        id: go
+        run: |
+          # rebuild for: new nflverse data, a newly published week of ratings, an empty cache,
+          # a forced run, or a change to the pipeline itself
+          if [ "${{ steps.fetch.outputs.new }}" = true ] || [ "${{ inputs.force }}" = true ] \
+             || [ "${{ steps.live.outputs.new }}" = true ] \
+             || [ "${{ steps.restore.outputs.cache-matched-key }}" = "" ] \
+             || git diff --name-only "${{ github.event.before }}" HEAD 2>/dev/null | grep -q '^pipeline/\|^.github/workflows/data.yml'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"; echo "No new data: nothing to rebuild."
+          fi
+
+      - name: Save raw downloads and live snapshots for next time
+        if: steps.fetch.outputs.new == 'true' || steps.live.outputs.new == 'true' || steps.restore.outputs.cache-matched-key == ''
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ env.SPORTS_DATA }}/raw
+            ${{ env.SPORTS_DATA }}/live
+          key: nfl-raw-${{ github.run_id }}
+
+      - name: Build
+        if: steps.go.outputs.run == 'true'
+        run: python pipeline/build.py
+
+      - name: Validate (stops here if anything is wrong)
+        if: steps.go.outputs.run == 'true'
+        run: python pipeline/validate.py
+
+      - name: Export
+        if: steps.go.outputs.run == 'true'
+        run: python pipeline/export.py
+
+      - name: Upload to Hugging Face
+        if: steps.go.outputs.run == 'true'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_REPO: ${{ vars.HF_REPO }}
+        run: python pipeline/upload.py
+
+      - name: Summary
+        if: steps.go.outputs.run == 'true'
+        run: |
+          python - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import json, os
+          c = json.load(open(os.path.join(os.environ["SPORTS_DATA"], "out", "web", "catalog.json")))
+          print(f"### Sports data built {c['generated']}\n\n| Table | Layer | Rows |\n|---|---|---|")
+          for s, ts in c["schemas"].items():
+              for n, t in ts.items():
+                  print(f"| `{s}.{n}` | {t['layer']} | {t['rows']:,} |")
+          EOF

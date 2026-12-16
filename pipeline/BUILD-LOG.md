@@ -198,6 +198,22 @@ The live system went up in December, so it had never hit this. Next September it
 
 **The decision: no ratings until week 3 is complete, in both places.** The pipeline also refuses any week where the games don't determine the ratings. No week from week 3 on, in any season since 1999, has tripped that check. History shrank to 16,903 weekly ratings and 6,165 graded predictions (week 4 on), and the week-3 27.6-point blowup is gone. Week 4 is still the model's worst week (15.8-point average miss vs. Vegas's 10.6), since the week-3 ratings rest on only three games per team.
 
+## Phase 4: daily updates
+
+### 2026-12-16: From the Pi to GitHub Actions
+
+The first plan was to run the daily update on the Raspberry Pi that already publishes the ratings. It got as far as a working install (DuckDB in its own environment, a 7:30 AM timer, memory capped at 1.2 GB so the line board on the TV stayed smooth) when Joel asked the right question: why should the Pi download 718 MB of NFL data at all?
+
+It shouldn't. Hugging Face only stores files, so *something* has to download, build and upload, but that something can be GitHub's servers. Actions is free for public repos, and nflverse publishes on GitHub, so the download is fast. The Pi's part shrank to what it already does: its 6 AM ratings commit is what starts the workflow. Nothing about the Pi changed, and everything installed on it was removed.
+
+How a run works:
+
+1. **Published ratings from git history.** The Pi commits `nfl.json` every morning, so the repo's history is a full record of what visitors saw. For each week the *first* published version is kept: it comes right after Monday night, before any of the next week's games, so it's a clean "after week N". Later versions also count Thursday and Sunday games. That's why the saved week-13 version is 2.2 points off the rebuild and stays marked backfill, while week 14 matches and is flagged live.
+2. **Download only what changed.** `fetch.py` remembers each file's `updated_at` from nflverse and skips the rest. Raw files persist between runs in the Actions cache, so a normal game-day run downloads about 20 MB, and the 143 MB players file refreshes at most weekly.
+3. **Rebuild only when something changed**: new data, a newly published week, or a change to the pipeline. Then validate, export and upload. Any failed check stops the run before upload, so the published files never go bad.
+
+One more fix from this step: the "rebuild matches the live site" check now compares only when the live file is a clean end-of-week file *and* nflverse has caught up to the same games. Otherwise it waits for the next clean week instead of failing every Friday.
+
 ## Phase 3: gold summary tables
 
 ### 2026-12-15: Summaries as plain SQL files

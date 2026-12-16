@@ -14,7 +14,7 @@ import time
 
 import duckdb
 
-from common import DB_PATH, HERE, OUT, load_spec, tables
+from common import DB_PATH, HERE, OUT, connect, load_spec, tables
 
 
 def build_raw(con, schema, name, t):
@@ -65,7 +65,7 @@ def main():
     tmp = DB_PATH + ".building"
     if os.path.exists(tmp):
         os.remove(tmp)
-    con = duckdb.connect(tmp)
+    con = connect(tmp)
     spec = load_spec()
     for schema in spec:
         con.execute(f"create schema if not exists {schema}")

@@ -3,10 +3,23 @@ import os
 import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DATA = os.environ.get("SPORTS_DATA", "C:/Users/winne/sports-data").replace("\\", "/")
+DATA = os.environ.get("SPORTS_DATA", os.path.expanduser("~/sports-data")).replace("\\", "/")
 RAW = f"{DATA}/raw"
 OUT = f"{DATA}/out"
 DB_PATH = f"{OUT}/sports.duckdb"
+LIVE = f"{DATA}/live"  # what the site published, recovered from git history (live_snapshots.py)
+
+
+def connect(path=DB_PATH, read_only=False):
+    """Open DuckDB. On the Pi, DUCKDB_MEMORY_LIMIT / DUCKDB_THREADS keep it from crowding the TV."""
+    import duckdb
+    con = duckdb.connect(path, read_only=read_only)
+    if os.environ.get("DUCKDB_MEMORY_LIMIT"):
+        con.execute(f"set memory_limit = '{os.environ['DUCKDB_MEMORY_LIMIT']}'")
+        con.execute(f"set temp_directory = '{OUT}/duckdb_tmp'")
+    if os.environ.get("DUCKDB_THREADS"):
+        con.execute(f"set threads = {int(os.environ['DUCKDB_THREADS'])}")
+    return con
 
 
 def load_spec():

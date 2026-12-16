@@ -1,9 +1,15 @@
-"""Download raw nflverse Parquet files into the local data folder.
+"""Download raw nflverse Parquet files into the local data folder, only when they changed.
 
-Usage:  python pipeline/fetch.py [--data C:/Users/winne/sports-data] [--first 1999] [--refresh-current]
+Usage:  python pipeline/fetch.py [--data ~/sports-data] [--first 1999]
 
-Past seasons are downloaded once and kept. The current season (and the
-small all-seasons files) are re-downloaded when --refresh-current is given.
+nflverse republishes its files as GitHub release assets, each with an `updated_at`
+time. We remember the time of every file we have (raw/nfl/manifest.json) and
+download a file only when it's new or nflverse updated it. Past seasons almost
+never change, so a normal run downloads only the current season's files, and only
+on mornings after games. The big players file is refreshed at most once a week.
+
+Exit codes (same convention as the ratings job): 0 = downloaded something,
+3 = nothing changed.
 """
 import argparse
 import datetime as dt
@@ -25,31 +31,36 @@ WANTED = {
     "stats_team": r"stats_team_week_(?P<season>\d{4})\.parquet",
     "stats_player": r"stats_player_week_(?P<season>\d{4})\.parquet",
 }
-
-
-def current_season(today=None):
-    today = today or dt.date.today()
-    # NFL seasons start in September; Jan-Aug belongs to the previous season.
-    return today.year if today.month >= 9 else today.year - 1
+# Files nflverse refreshes daily for small changes (rosters): take at most one update a week.
+WEEKLY = {"players/players.parquet"}
+WEEK = dt.timedelta(days=7)
 
 
 def list_assets(tag):
-    req = urllib.request.Request(API.format(tag), headers={"Accept": "application/vnd.github+json"})
+    req = urllib.request.Request(API.format(tag), headers={"Accept": "application/vnd.github+json",
+                                                          "User-Agent": "sports-data-pipeline"})
     with urllib.request.urlopen(req, timeout=60) as r:
         return json.load(r)["assets"]
 
 
+def parse_time(s):
+    return dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data", default=os.environ.get("SPORTS_DATA", "C:/Users/winne/sports-data"))
+    ap.add_argument("--data", default=os.environ.get("SPORTS_DATA", os.path.expanduser("~/sports-data")))
     ap.add_argument("--first", type=int, default=1999)
-    ap.add_argument("--refresh-current", action="store_true")
     args = ap.parse_args()
 
-    season_now = current_season()
-    total = 0
+    root = os.path.join(args.data, "raw", "nfl")
+    os.makedirs(root, exist_ok=True)
+    manifest_path = os.path.join(root, "manifest.json")
+    manifest = json.load(open(manifest_path)) if os.path.exists(manifest_path) else {}
+
+    total, changed = 0, []
     for tag, pattern in WANTED.items():
-        out_dir = os.path.join(args.data, "raw", "nfl", tag)
+        out_dir = os.path.join(root, tag)
         os.makedirs(out_dir, exist_ok=True)
         for a in list_assets(tag):
             m = re.fullmatch(pattern, a["name"])
@@ -58,16 +69,30 @@ def main():
             season = int(m.group("season")) if "season" in m.groupdict() else None
             if season is not None and season < args.first:
                 continue
+            key = f"{tag}/{a['name']}"
             path = os.path.join(out_dir, a["name"])
-            fresh = season is None or season == season_now
-            if os.path.exists(path) and os.path.getsize(path) == a["size"] and not (fresh and args.refresh_current):
+            have = os.path.exists(path)
+            known = manifest.get(key)
+            if have and known is None and os.path.getsize(path) == a["size"]:
+                manifest[key] = a["updated_at"]  # downloaded before the manifest existed: trust it
+                continue
+            if have and known == a["updated_at"]:
+                continue
+            if have and known and key in WEEKLY and parse_time(a["updated_at"]) - parse_time(known) < WEEK:
                 continue
             t = time.time()
             urllib.request.urlretrieve(a["browser_download_url"], path + ".part")
             os.replace(path + ".part", path)
+            manifest[key] = a["updated_at"]
             total += a["size"]
-            print(f"{tag:13} {a['name']:40} {a['size'] / 1e6:7.1f} MB  {time.time() - t:4.1f}s")
-    print(f"downloaded {total / 1e6:.1f} MB")
+            changed.append(key)
+            print(f"{tag:13} {a['name']:40} {a['size'] / 1e6:7.1f} MB  {time.time() - t:4.1f}s  (updated {a['updated_at']})")
+
+    with open(manifest_path + ".tmp", "w") as f:
+        json.dump(manifest, f, indent=1, sort_keys=True)
+    os.replace(manifest_path + ".tmp", manifest_path)
+    print(f"downloaded {len(changed)} file(s), {total / 1e6:.1f} MB")
+    return 0 if changed else 3
 
 
 if __name__ == "__main__":

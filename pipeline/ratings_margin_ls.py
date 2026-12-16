@@ -14,6 +14,7 @@ Rebuilt history is honest: the ratings "after week W" use only games through
 week W, and each game's prediction uses the ratings from before its week.
 """
 import argparse
+import glob
 import json
 import math
 import os
@@ -22,7 +23,7 @@ import sys
 import duckdb
 import numpy as np
 
-from common import DB_PATH, HERE
+from common import DB_PATH, HERE, LIVE
 
 SYSTEM = "margin_ls"
 # No ratings until this week is complete. After weeks 1-2 the games don't pin the ratings down
@@ -165,7 +166,47 @@ def build(con):
         from _preds p join nfl.games g using (game_id)
         order by g.season, g.week, g.game_id
     """)
+    mark_live(con)
     return len(ratings_rows), len(pred_rows)
+
+
+ESPN_PLAYOFF_ROUND = {1: 1, 2: 2, 3: 3, 5: 4}  # ESPN postseason week -> playoff round (4 is the Pro Bowl)
+
+
+def mark_live(con):
+    """Flag the weeks the site actually published as is_backfill = false.
+
+    live_snapshots.py recovers every nfl.json the site published from git (LIVE/nfl/<season>-<stype>-<week>.json).
+    A week is flagged only if the published numbers match the rebuild, so a flagged row always
+    shows exactly what visitors saw.
+    """
+    snapshots = sorted(glob.glob(os.path.join(LIVE, "nfl", "*.json")))
+    flagged = 0
+    for path in snapshots:
+        d = json.load(open(path, encoding="utf-8"))
+        season, stype, wk = d["season"], d["through"]["stype"], d["through"]["week"]
+        reg_max = con.execute("select max(week) from nfl.games where season = ? and game_type = 'REG'", [season]).fetchone()[0]
+        week = wk if stype == 2 else (reg_max or 0) + ESPN_PLAYOFF_ROUND.get(wk, 99)
+        ours = dict(con.execute("select team, rating from nfl.ratings where system = ? and season = ? and week = ?",
+                                [SYSTEM, season, week]).fetchall())
+        if not ours:
+            continue  # the database hasn't caught up to this week yet
+        code = lambda t: ESPN_TO_NFLVERSE.get(t, t)
+        worst = max(abs(r["rating"] - ours.get(code(r["abbr"]), 999)) for r in d["ratings"])
+        if worst > 0.06:
+            print(f"  live snapshot {os.path.basename(path)} doesn't match the rebuild (off by {worst:.2f}): left as backfill")
+            continue
+        con.execute("update nfl.ratings set is_backfill = false where system = ? and season = ? and week = ?",
+                    [SYSTEM, season, week])
+        # the published "upcoming" games were predicted from these ratings: flag the ones that match
+        for u in d["upcoming"]:
+            n = con.execute("""update nfl.predictions set is_backfill = false
+                               where system = ? and season = ? and week = ? and home_team = ? and away_team = ?
+                                 and abs(predicted_margin + ?) < 0.06""",
+                            [SYSTEM, season, week + 1, code(u["home"]), code(u["away"]), u["model"]]).fetchone()
+        flagged += 1
+    if snapshots:
+        print(f"  live snapshots: {flagged} of {len(snapshots)} published weeks match the rebuild and are flagged live")
 
 
 if __name__ == "__main__":
