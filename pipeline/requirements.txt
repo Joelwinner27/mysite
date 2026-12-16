@@ -1,4 +1,4 @@
 duckdb>=1.1
 pyyaml>=6
 numpy>=1.26
-huggingface_hub>=0.30
+huggingface_hub>=1.19   # 1.19+: hf CLI does Trusted Publisher (OIDC) uploads from GitHub Actions

@@ -7,10 +7,11 @@
 # Hugging Face. Raw downloads are kept between runs in the Actions cache, so a normal run
 # only downloads the current season's files.
 #
-# Upload needs, in Settings -> Secrets and variables -> Actions:
-#   secret   HF_TOKEN   a Hugging Face token with write access
-#   variable HF_REPO    the dataset, e.g. yourname/sports-data
-# Without them everything else still runs and the upload step says it skipped.
+# Upload uses Hugging Face "Trusted Publishers": no stored token. GitHub proves the run comes
+# from this repo's data.yml on main, and the hf CLI trades that for a 1-hour Hugging Face key.
+# Needs: the dataset's Trusted Publisher set to Joelwinner27/mysite, branch main, data.yml
+# (not read-only), and a repo variable HF_REPO (e.g. yourname/sports-data) in
+# Settings -> Secrets and variables -> Actions -> Variables. Without HF_REPO the upload skips.
 name: Sports data
 
 on:
@@ -35,6 +36,7 @@ concurrency:
 
 permissions:
   contents: read
+  id-token: write   # lets the job prove its identity to Hugging Face (Trusted Publishers)
 
 jobs:
   update:
@@ -120,9 +122,13 @@ jobs:
       - name: Upload to Hugging Face
         if: steps.go.outputs.run == 'true'
         env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_REPO: ${{ vars.HF_REPO }}
-        run: python pipeline/upload.py
+          HF_OIDC_RESOURCE: datasets/${{ vars.HF_REPO }}   # which repo the 1-hour key is for
+        run: |
+          if [ -z "$HF_REPO" ]; then echo "Upload skipped: set the HF_REPO repo variable."; exit 0; fi
+          python pipeline/upload.py --card-only     # writes the dataset's front page (README.md)
+          hf upload "$HF_REPO" "$SPORTS_DATA/out/web" . --repo-type dataset \
+            --commit-message "Data update $(date -u +%F) from ${GITHUB_SHA::7}"
 
       - name: Summary
         if: steps.go.outputs.run == 'true'

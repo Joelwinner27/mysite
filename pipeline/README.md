@@ -35,7 +35,7 @@ $py = "C:\Users\winne\sports-data\.venv\Scripts\python.exe"
 
 Each run recovers the published ratings from git history, downloads only the nflverse files that changed (kept between runs in the Actions cache), and if anything changed, rebuilds, validates (stops on any failure), exports and uploads to Hugging Face. Most runs find nothing new and finish in about a minute.
 
-Upload needs a repo secret `HF_TOKEN` and a repo variable `HF_REPO` (Settings → Secrets and variables → Actions). Without them the upload step skips and the rest still runs.
+Upload uses Hugging Face **Trusted Publishers**, so no token is stored anywhere: the dataset trusts `Joelwinner27/mysite`, branch `main`, workflow `data.yml`, and each run gets a key that expires in an hour. It also needs the repo variable `HF_REPO` (Settings → Secrets and variables → Actions → Variables). Without it the upload step skips and the rest still runs.
 
 ## Files
 

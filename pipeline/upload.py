@@ -1,11 +1,12 @@
 """Upload the exported files (OUT/web) to the Hugging Face dataset the website reads.
 
-Usage:  python pipeline/upload.py
+Usage:  python pipeline/upload.py               # upload with a token saved by `hf auth login`
+        python pipeline/upload.py --card-only   # only write the dataset's README.md
 
-Needs HF_REPO (e.g. "yourname/sports-data", a dataset you created on huggingface.co)
-and a Hugging Face token saved on this machine by `hf auth login`. Without either it
-says so and exits 0, so the rest of the daily job still works.
-Only files whose contents changed are sent; past seasons upload once.
+On GitHub Actions the workflow uses --card-only and then `hf upload`, which signs in
+with Hugging Face Trusted Publishers (no stored token). Running it by hand needs HF_REPO
+(e.g. "yourname/sports-data") and a token from `hf auth login`; without either it says
+so and exits 0. Only files whose contents changed are sent; past seasons upload once.
 """
 import datetime as dt
 import os
@@ -28,7 +29,19 @@ Built from [nflverse](https://github.com/nflverse/nflverse-data) data (CC-BY 4.0
 """
 
 
+def write_card():
+    """The dataset's front page: license header + the data dictionary."""
+    with open(os.path.join(HERE, "DATA-DICTIONARY.md"), encoding="utf-8") as f:
+        card = CARD_HEADER + f.read()
+    with open(os.path.join(WEB, "README.md"), "w", encoding="utf-8") as f:
+        f.write(card)
+
+
 def main():
+    if "--card-only" in sys.argv:
+        write_card()
+        print(f"wrote {WEB}/README.md")
+        return 0
     repo = os.environ.get("HF_REPO")
     try:
         from huggingface_hub import HfApi, get_token
@@ -42,11 +55,7 @@ def main():
         print("upload skipped: no Hugging Face token on this machine (run `hf auth login`)")
         return 0
 
-    # the dataset's front page: license header + the data dictionary
-    with open(os.path.join(HERE, "DATA-DICTIONARY.md"), encoding="utf-8") as f:
-        card = CARD_HEADER + f.read()
-    with open(os.path.join(WEB, "README.md"), "w", encoding="utf-8") as f:
-        f.write(card)
+    write_card()
 
     api = HfApi()
     info = api.upload_folder(folder_path=WEB, repo_id=repo, repo_type="dataset",
