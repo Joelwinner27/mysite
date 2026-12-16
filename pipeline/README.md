@@ -11,6 +11,7 @@ Raw downloads and outputs live outside the repo, in `SPORTS_DATA` (default `C:/U
 | `nfl_raw.*` | Raw (bronze): nflverse files exactly as published | Tables | Columns the clean tables don't keep |
 | `nfl.*` | Clean (silver): useful columns, renamed, typed, filtered | Views on `nfl_raw` | Almost everything |
 | `nfl.ratings`, `nfl.predictions`, `nfl.rating_systems` | Derived (gold): computed by scripts | Tables | Rating history and track record |
+| `nfl.team_seasons`, `nfl.decisions` | Derived (gold): SQL files in `sql/` | Tables | Season summaries; every 4th down and try after a touchdown |
 
 Open `sports.duckdb` and both are there. `export.py` writes both layers to the web folder, with the clean views saved as their own files.
 

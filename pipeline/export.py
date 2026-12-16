@@ -57,7 +57,9 @@ def main():
             "select column_name, data_type from information_schema.columns "
             "where table_schema = ? and table_name = ? order by ordinal_position", [schema, name]).fetchall()
         descs = {c: v["desc"] for c, v in t["columns"].items()} if t["layer"] != "raw" else {}
-        built_from = t.get("from") or (f"pipeline/{t['built_by']}.py" if t.get("built_by") else f"nflverse {t['source']}")
+        by = t.get("built_by")
+        built_from = t.get("from") or (
+            (f"pipeline/sql/{by}" if by.endswith(".sql") else f"pipeline/{by}.py") if by else f"nflverse {t['source']}")
         size = sum(os.path.getsize(f"{WEB}/{f}") for f in files)
         rows = con.execute(f"select count(*) from {schema}.{name}").fetchone()[0]
         catalog["schemas"].setdefault(schema, {})[name] = {

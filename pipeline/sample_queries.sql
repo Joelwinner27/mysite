@@ -101,3 +101,18 @@ from nfl.ratings r join last_reg using (season, week) join nfl.teams t using (te
 where r.system = 'margin_ls'
 order by r.rating desc
 limit 10
+---
+-- Gold: how Super Bowl winners ranked in the regular season
+select season, team, wins || '-' || losses as record, rating_rank, net_epa_per_play, turnover_margin
+from nfl.team_seasons
+where playoff_result = 'Won Super Bowl'
+order by season desc
+---
+-- Gold: 4th-down choices by season, 4th and 1-2 between the 40s
+select season,
+       round(100 * avg((choice = 'go')::int), 1) as go_pct,
+       round(100 * avg(succeeded::int) filter (where choice = 'go'), 1) as converted_pct
+from nfl.decisions
+where situation = 'fourth_down' and ydstogo <= 2 and yardline_100 between 40 and 60
+group by season
+order by season

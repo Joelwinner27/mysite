@@ -110,7 +110,7 @@ The first version threw away 295 of the 372 play-by-play columns at build time. 
 |---|---|---|---|
 | Bronze | `nfl_raw.*` | nflverse's files exactly as published: every column, every row | Tables |
 | Silver | `nfl.*` | Useful columns, renamed, typed, marker rows removed, team codes mapped | **Views** on the raw tables |
-| Gold | `nfl.*` | Summaries (team seasons, decisions, ratings) | Later |
+| Gold | `nfl.*` | Summaries (team seasons, decisions, ratings) | Built in phases 2 and 3 (below) |
 
 Why views for the clean layer:
 
@@ -181,3 +181,20 @@ New checks: every week's ratings average zero, every completed game after week 1
 - **The early-season problem.** Week 3 predictions miss by **27.6 points** on average, more than double any other week. After week 2 there are 32 games and 33 unknowns (32 teams plus home field), so least squares can fit every game *exactly*, and it does: the biggest rating averages 44 points and once reached **80**. By week 4 it settles, but the model isn't trustworthy until about week 6, when its average miss gets within 2 points of Vegas. From week 11 on it's within a point.
 
 That last one is a property of the model, not the rebuild, and the live version will do the same next September. The rebuild deliberately keeps it, because the point is an honest track record. It's also the natural reason for a second rating system, for example one that starts each season from last year's ratings, which the long-format `ratings` table is built to hold side by side.
+
+## Phase 3: gold summary tables
+
+### 2026-12-15: Summaries as plain SQL files
+
+The ratings needed Python because least squares is a matrix solve. Summaries don't, so they're plain SQL files in `pipeline/sql/`, and `tables.yml` points at them with `built_by: team_seasons.sql`. The build runs the query, checks that its columns match the YAML exactly (a column added to the SQL but not documented fails the build), and attaches the descriptions. Anyone reading the site can see the exact query behind a gold table.
+
+- **`nfl.team_seasons`** (893 rows, 34 columns): one row per team per season. Record, points, end-of-season rating, offense and defense EPA per play (overall, pass and run), success rate, pass rate, turnovers, record against the spread, and how the season ended ("Lost divisional round", "Won Super Bowl"). The playoff columns stay empty until that season's playoffs start, so 2026 doesn't claim every team missed them.
+- **`nfl.decisions`** (146,672 rows): every snap where a coach picked between clear options. Each 4th down (go, punt, field goal) and each try after a touchdown (kick, go for 2), with the situation (field position, distance, score, clock, win probability), the choice, whether it worked, and EPA/WPA. Pre-snap penalties and kneel-downs are left out because no choice was carried out. This is the table the go-for-two and 4th-down articles will query.
+
+New checks: wins + losses + ties = games; league-wide points for = points against every season; exactly one Super Bowl winner per finished season; every try after a touchdown has a choice and a result.
+
+### 2026-12-15: First looks
+
+- **2025 decisions:** extra points 95.8% good, two-point tries 46.2%, field goals 86.3%, 4th-down go attempts converted 55.2%. Teams punted 2,042 times and went for it 931 times.
+- **What tracks winning best?** Across 1999–2025, a season's win percentage correlates **0.91** with point differential, **0.89** with net EPA per play, **0.88** with the margin rating and **0.61** with turnover margin.
+- **Super Bowl winners aren't usually the best regular-season team.** Of the last 8, only the 2025 Seahawks finished first in the rating; the 2023 Chiefs were 7th with a −7 turnover margin.

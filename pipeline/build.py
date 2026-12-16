@@ -14,7 +14,7 @@ import time
 
 import duckdb
 
-from common import DB_PATH, OUT, load_spec, tables
+from common import DB_PATH, HERE, OUT, load_spec, tables
 
 
 def build_raw(con, schema, name, t):
@@ -45,7 +45,11 @@ _ran = set()
 def build_derived(con, schema, name, t):
     """Run the table's script once (one script can create several tables), then check and document."""
     script = t["built_by"]
-    if script not in _ran:
+    if script.endswith(".sql"):
+        # A SQL file whose query becomes the table (pipeline/sql/<file>).
+        with open(os.path.join(HERE, "sql", script), encoding="utf-8") as f:
+            con.execute(f"create or replace table {schema}.{name} as\n{f.read()}")
+    elif script not in _ran:
         importlib.import_module(script).build(con)
         _ran.add(script)
     actual = [c for (c, *_) in con.execute(f"describe {schema}.{name}").fetchall()]

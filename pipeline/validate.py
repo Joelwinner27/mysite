@@ -75,6 +75,22 @@ CHECKS = [
         select (select count(*) from nfl.games g
                 where home_score is not null and week > 1) * (select count(*) from nfl.rating_systems)
              - (select count(*) from nfl.predictions)""", 0),
+    ("ERROR", "team_seasons: wins + losses + ties = games", """
+        select count(*) from nfl.team_seasons where wins + losses + ties <> games""", 0),
+    ("ERROR", "team_seasons: points for and against balance across the league each season", """
+        select count(*) from (select season, sum(points_for) - sum(points_against) d
+                              from nfl.team_seasons group by season) where d <> 0""", 0),
+    ("ERROR", "team_seasons: exactly one Super Bowl winner per finished season", """
+        select count(*) from (select season, count(*) filter (where playoff_result = 'Won Super Bowl') n
+                              from nfl.team_seasons
+                              where season in (select season from nfl.games where game_type = 'SB' and home_score is not null)
+                              group by season) where n <> 1""", 0),
+    ("ERROR", "decisions: every try after a touchdown has a choice and a result", """
+        select count(*) from nfl.decisions
+        where situation = 'after_touchdown' and (choice not in ('kick', 'go_for_2') or succeeded is null)""", 0),
+    ("WARN", "decisions: 4th-down plays with no result (not punts)", """
+        select count(*) from nfl.decisions
+        where situation = 'fourth_down' and choice <> 'punt' and succeeded is null""", 20),
     ("WARN", "plays: pass and run plays missing EPA", """
         select count(*) from nfl.plays where play_type in ('pass', 'run') and epa is null""", 500),
     ("WARN", "plays: player IDs missing from players", """

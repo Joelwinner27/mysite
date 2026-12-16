@@ -367,6 +367,83 @@ Every game's prediction from the ratings before it was played, graded against th
 | `beat_spread` | boolean | The model's side covered the Vegas spread (empty for pushes or no line) |
 | `is_backfill` | boolean | True if rebuilt after the fact; false if published live before the game |
 
+## `nfl.team_seasons`
+
+One row per team per season: regular-season record, scoring, efficiency (EPA per play), turnovers, record against the spread, end-of-season rating and how far the team went in the playoffs.
+
+- **One row per:** team per season (regular season, plus playoff outcome)
+- **Key:** `season, team`
+- **Built from:** `pipeline/sql/team_seasons.sql`
+- **Rows:** 893  ·  **Size:** 0.0 MB in 1 file(s)
+
+| Column | Type | Description |
+|---|---|---|
+| `season` | integer | Season |
+| `team` | varchar | Team code (links to teams) |
+| `franchise` | varchar | Franchise code, the same across relocations (OAK -> LV, SD -> LAC, STL -> LA) |
+| `conference` | varchar | AFC or NFC |
+| `division` | varchar | Division |
+| `games` | bigint | Regular-season games played |
+| `wins` | bigint | Regular-season wins |
+| `losses` | bigint | Regular-season losses |
+| `ties` | bigint | Regular-season ties |
+| `win_pct` | double | Win percentage, ties counted as half |
+| `points_for` | integer | Points scored |
+| `points_against` | integer | Points allowed |
+| `point_diff` | integer | points_for - points_against |
+| `rating` | double | margin_ls rating after the last regular-season week (points vs an average team) |
+| `rating_rank` | integer | Rank of that rating, 1 = best |
+| `off_epa_per_play` | double | Offense: average EPA per pass or run play (higher is better) |
+| `def_epa_per_play` | double | Defense: average EPA allowed per pass or run play (lower is better) |
+| `net_epa_per_play` | double | off_epa_per_play - def_epa_per_play |
+| `off_pass_epa` | double | Offense: EPA per pass play |
+| `off_rush_epa` | double | Offense: EPA per run play |
+| `def_pass_epa` | double | Defense: EPA allowed per pass play |
+| `def_rush_epa` | double | Defense: EPA allowed per run play |
+| `off_success_rate` | double | Offense: share of plays with positive EPA |
+| `def_success_rate` | double | Defense: share of opponent plays with positive EPA |
+| `pass_rate` | double | Offense: share of plays that were passes (dropbacks) |
+| `giveaways` | integer | Interceptions thrown plus fumbles lost |
+| `takeaways` | integer | Interceptions plus fumbles recovered from the opponent |
+| `turnover_margin` | integer | takeaways - giveaways |
+| `ats_wins` | bigint | Games the team covered the closing spread |
+| `ats_losses` | bigint | Games the team failed to cover |
+| `ats_pushes` | bigint | Games landing exactly on the spread |
+| `made_playoffs` | boolean | Made the playoffs (empty while the season's playoffs haven't started) |
+| `playoff_wins` | bigint | Playoff games won |
+| `playoff_result` | varchar | How the season ended: Won Super Bowl, Lost wild card, Lost divisional round, Lost conference championship, Lost Super Bowl, or Still alive |
+
+## `nfl.decisions`
+
+Every coaching decision with a clear set of choices: each 4th down (go, punt or field goal) and each try after a touchdown (kick or go for 2), with the situation, the choice and how it turned out.
+
+- **One row per:** decision snap (pre-snap penalties and kneel-downs left out)
+- **Key:** `game_id, play_id`
+- **Built from:** `pipeline/sql/decisions.sql`
+- **Rows:** 146,672  ·  **Size:** 6.2 MB in 1 file(s)
+
+| Column | Type | Description |
+|---|---|---|
+| `game_id` | varchar | Game ID (links to games) |
+| `play_id` | integer | Play ID (links to plays) |
+| `season` | integer | Season |
+| `week` | integer | Week |
+| `season_type` | varchar | REG or POST |
+| `posteam` | varchar | Team making the decision |
+| `defteam` | varchar | Defending team |
+| `situation` | varchar | fourth_down or after_touchdown |
+| `choice` | varchar | fourth_down: go, punt or field_goal. after_touchdown: kick or go_for_2 |
+| `qtr` | tinyint | Quarter (5 = overtime) |
+| `game_seconds_remaining` | smallint | Seconds left in regulation |
+| `yardline_100` | tinyint | Yards from the opponent's end zone |
+| `ydstogo` | tinyint | Yards to go for a first down |
+| `score_differential` | tinyint | Deciding team's score minus the opponent's, before the play |
+| `wp` | double | Deciding team's win probability before the play |
+| `succeeded` | boolean | go: gained the first down or scored. field_goal: made. kick: extra point good. go_for_2: converted. Empty for punts |
+| `epa` | double | Expected points added by the play |
+| `wpa` | double | Win probability added by the play |
+| `description` | varchar | Play-by-play description |
+
 ## `nfl_raw.play_by_play`
 
 nflverse play-by-play exactly as published: all 372 columns, including quarter-end and other marker rows.
