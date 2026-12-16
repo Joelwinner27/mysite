@@ -185,7 +185,8 @@ order by season`,
   let db: any = null;
   let HTTP: any = null;
   let catalog: any = null;
-  let last: { cols: string[]; rows: any[][] } | null = null;
+  let last: { sql: string; cols: string[]; rows: any[][]; total: number } | null = null;
+  const CSV_MAX = 250_000;
 
   const setStatus = (text: string, state: "busy" | "ok" | "err") => {
     statusText.textContent = text;
@@ -327,49 +328,74 @@ order by season`,
     }
   }
 
+  // Results stream in batches: the first MAX_ROWS rows are kept for the table and the rest
+  // are only counted, so "select * from nfl.plays" (1.3M rows) doesn't hold everything in memory.
+  let running = false;
+  let stopped = false;
   async function run() {
     const sql = sqlBox.value.trim();
-    if (!conn || !sql) return;
-    runBtn.disabled = true;
-    runLabel.textContent = "Running";
+    if (!conn || !sql || running) return;
+    running = true;
+    stopped = false;
+    runLabel.textContent = "Stop";
+    runBtn.classList.add("stop");
+    csvBtn.disabled = true;
     out.innerHTML = `<div class="sk-table" aria-label="Running query">${'<div class="sk"></div>'.repeat(6)}</div>`;
     const t0 = performance.now();
     try {
       await prepare(sql);
-      const res = await conn.query(sql);
-      const secs = ((performance.now() - t0) / 1000).toFixed(2);
-      const fields = res.schema.fields;
-      const cols: string[] = fields.map((f: any) => f.name);
-      const types: string[] = fields.map((f: any) => String(f.type));
+      const reader = await conn.send(sql, true);
+      let cols: string[] = [];
+      let types: string[] = [];
       const rows: any[][] = [];
-      for (let i = 0; i < res.numRows; i++) {
-        const r = res.get(i);
-        rows.push(cols.map((c, j) => cell(r?.[c], types[j])));
+      let total = 0;
+      for await (const batch of reader) {
+        if (!cols.length) {
+          cols = batch.schema.fields.map((f: any) => f.name);
+          types = batch.schema.fields.map((f: any) => String(f.type));
+        }
+        for (let i = 0; i < batch.numRows && rows.length < MAX_ROWS; i++) {
+          const r = batch.get(i);
+          rows.push(cols.map((c, j) => cell(r?.[c], types[j])));
+        }
+        total += batch.numRows;
+        if (stopped) break;
       }
-      last = { cols, rows };
-      csvBtn.disabled = rows.length === 0;
-      render(cols, types, rows, secs);
+      if (stopped) throw new Error("Stopped.");
+      if (!cols.length && reader.schema) {
+        cols = reader.schema.fields.map((f: any) => f.name);
+        types = reader.schema.fields.map((f: any) => String(f.type));
+      }
+      const secs = ((performance.now() - t0) / 1000).toFixed(2);
+      last = { sql, cols, rows, total };
+      csvBtn.disabled = total === 0;
+      render(cols, types, rows, total, secs);
     } catch (err: any) {
       last = null;
-      csvBtn.disabled = true;
-      const msg = String(err?.message ?? err).replace(/^Error:\s*/, "");
-      out.innerHTML = `<div class="err"><p class="kicker">That query didn't run</p><pre></pre></div>`;
+      const msg = stopped ? "You stopped the query." : String(err?.message ?? err).replace(/^Error:\s*/, "");
+      out.innerHTML = `<div class="err"><p class="kicker">${stopped ? "Query stopped" : "That query didn't run"}</p><pre></pre></div>`;
       out.querySelector("pre")!.textContent = msg;
     } finally {
-      runBtn.disabled = false;
+      running = false;
       runLabel.textContent = "Run query";
+      runBtn.classList.remove("stop");
     }
   }
 
-  function render(cols: string[], types: string[], rows: any[][], secs: string) {
-    const shown = rows.slice(0, MAX_ROWS);
+  async function stop() {
+    stopped = true;
+    runLabel.textContent = "Stopping";
+    try { await conn.cancelSent(); } catch {}
+  }
+
+  function render(cols: string[], types: string[], shown: any[][], total: number, secs: string) {
     const numeric = types.map((t) => /Int|Float|Decimal|Double/.test(t));
     const meta = document.createElement("p");
     meta.className = "kicker meta";
     meta.textContent =
-      rows.length === 0
+      total === 0
         ? `No rows · ${secs}s`
-        : `${rows.length.toLocaleString()} row${rows.length === 1 ? "" : "s"}${rows.length > MAX_ROWS ? `, showing the first ${MAX_ROWS}` : ""} · ${secs}s`;
+        : `${total.toLocaleString()} row${total === 1 ? "" : "s"}${total > MAX_ROWS ? `, showing the first ${MAX_ROWS}` : ""} · ${secs}s`;
     const wrap = document.createElement("div");
     wrap.className = "scroll";
     const table = document.createElement("table");
@@ -398,7 +424,7 @@ order by season`,
   }
 
   // ── Buttons and keys ─────────────────────────────────────────────────────
-  runBtn.addEventListener("click", run);
+  runBtn.addEventListener("click", () => (running ? stop() : run()));
   sqlBox.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
@@ -414,15 +440,36 @@ order by season`,
     sqlBox.value = examples[Number(b.dataset.ex)].sql;
     run();
   });
-  csvBtn.addEventListener("click", () => {
-    if (!last) return;
-    const q = (v: any) => (v === null ? "" : /[",\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : v);
-    const text = [last.cols.map(q).join(","), ...last.rows.map((r) => r.map(q).join(","))].join("\n");
+  // Small results are already in hand. Bigger ones are written by DuckDB itself, which is far
+  // faster and lighter than building the text here (capped so a browser can hold the file).
+  csvBtn.addEventListener("click", async () => {
+    if (!last || running) return;
+    const label = csvBtn.textContent;
+    let blob: Blob;
+    try {
+      if (last.total <= last.rows.length) {
+        const q = (v: any) => (v === null ? "" : /[",\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : v);
+        blob = new Blob([[last.cols.map(q).join(","), ...last.rows.map((r) => r.map(q).join(","))].join("\n")], { type: "text/csv" });
+      } else {
+        csvBtn.textContent = "Preparing CSV";
+        csvBtn.disabled = true;
+        const inner = last.sql.replace(/;\s*$/, "");
+        await conn.query(`copy (select * from (${inner}) limit ${CSV_MAX}) to 'query.csv' (header)`);
+        blob = new Blob([await db.copyFileToBuffer("query.csv")], { type: "text/csv" });
+        await db.dropFile("query.csv");
+      }
+    } catch {
+      csvBtn.textContent = "Download needs one select query";
+      setTimeout(() => ((csvBtn.textContent = label), (csvBtn.disabled = false)), 2500);
+      return;
+    }
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+    a.href = URL.createObjectURL(blob);
     a.download = "query.csv";
     a.click();
     URL.revokeObjectURL(a.href);
+    csvBtn.textContent = last.total > CSV_MAX ? `Downloaded first ${CSV_MAX.toLocaleString()} rows` : label;
+    setTimeout(() => ((csvBtn.textContent = label), (csvBtn.disabled = false)), 2500);
   });
   shareBtn.addEventListener("click", async () => {
     const enc = btoa(unescape(encodeURIComponent(sqlBox.value))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -490,6 +537,7 @@ order by season`,
   }
   #room .run:hover:not(:disabled) { background: var(--color-press); border-color: var(--color-press); }
   #room .run:disabled { opacity: .45; cursor: progress; }
+  #room .run.stop { background: var(--color-press); border-color: var(--color-press); }
 
   #room .out { border-top: 3px double var(--color-ink); padding-top: 1rem; min-height: 12rem; }
   #room .empty { padding: 2rem 0; max-width: 34rem; }
