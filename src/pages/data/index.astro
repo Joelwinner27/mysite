@@ -283,6 +283,8 @@ order by season`,
   const cell = (v: any, type: string) => {
     if (v === null || v === undefined) return null;
     if (typeof v === "bigint") return v.toString();
+    // Sums and decimal literals arrive as Arrow decimals: raw digits plus a scale in the type.
+    if (/^Decimal/.test(type)) return String(Number(v) / 10 ** Number(type.match(/e\+?(-?\d+)\]/)?.[1] ?? 0));
     if (/^Date/.test(type)) return new Date(Number(v)).toISOString().slice(0, 10);
     if (/^Timestamp/.test(type)) return new Date(Number(v)).toISOString().replace("T", " ").slice(0, 19);
     if (typeof v === "number" && !Number.isInteger(v)) return Number(v.toFixed(4)).toString();
