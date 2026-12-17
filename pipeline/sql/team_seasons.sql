@@ -1,6 +1,8 @@
 -- nfl.team_seasons: one row per team per season.
 -- Regular-season record, scoring, efficiency (EPA), turnovers and record against the spread,
 -- the team's end-of-regular-season rating, and how far it went in the playoffs.
+-- `team` is the code as it was that season (from games, like ratings: SD, OAK, STL);
+-- plays use today's codes, so the play-based parts join on the franchise instead.
 
 with team_game as (
     -- each completed game twice, once from each team's side
@@ -128,9 +130,9 @@ select
 from record r
 join nfl.teams t using (team)
 left join final_rating fr using (season, team)
-left join offense o using (season, team)
-left join defense d using (season, team)
-left join turnovers tv using (season, team)
+left join offense o on o.season = r.season and o.team = t.franchise
+left join defense d on d.season = r.season and d.team = t.franchise
+left join turnovers tv on tv.season = r.season and tv.team = t.franchise
 left join playoffs p using (season, team)
 left join seasons_with_playoffs sp using (season)
 order by r.season, r.team

@@ -79,8 +79,10 @@ Every game since 1999, including scheduled games not yet played (scores empty).
 | `game_date` | date | Date played |
 | `weekday` | varchar | Day of the week |
 | `kickoff` | varchar | Kickoff time, Eastern |
-| `home_team` | varchar | Home team code (links to teams) |
-| `away_team` | varchar | Away team code (links to teams) |
+| `home_team` | varchar | Home team code as it was that season, so old codes for teams that moved (SD, OAK, STL). Links to teams and ratings |
+| `away_team` | varchar | Away team code as it was that season (see home_team) |
+| `home_franchise` | varchar | Home team's current code (SD -> LAC, OAK -> LV, STL -> LA). plays, decisions, team_games and player_games use these codes, so compare posteam or team with this, not home_team |
+| `away_franchise` | varchar | Away team's current code (see home_franchise) |
 | `home_score` | integer | Home team's final score |
 | `away_score` | integer | Away team's final score |
 | `result` | integer | Home score minus away score |
@@ -123,10 +125,10 @@ Every play since 1999 with down, distance, field position, score, result and mod
 | `season` | integer | Season |
 | `week` | integer | Week |
 | `season_type` | varchar | REG or POST |
-| `posteam` | varchar | Team with the ball |
-| `defteam` | varchar | Team on defense |
-| `home_team` | varchar | Home team |
-| `away_team` | varchar | Away team |
+| `posteam` | varchar | Team with the ball (current code: LAC, LV and LA even before those teams moved) |
+| `defteam` | varchar | Team on defense (current code) |
+| `home_team` | varchar | Home team (current code; matches games.home_franchise, not games.home_team) |
+| `away_team` | varchar | Away team (current code; matches games.away_franchise) |
 | `qtr` | tinyint | Quarter; 5 is overtime |
 | `clock` | varchar | Game clock at the snap, MM:SS |
 | `quarter_seconds_remaining` | smallint | Seconds left in the quarter |
@@ -211,8 +213,8 @@ Each team's box-score stats for each game.
 | `season` | integer | Season |
 | `week` | integer | Week |
 | `season_type` | varchar | REG or POST |
-| `team` | varchar | Team |
-| `opponent` | varchar | Opponent |
+| `team` | varchar | Team (current code; matches games.home_franchise / away_franchise) |
+| `opponent` | varchar | Opponent (current code) |
 | `completions` | integer | Completions |
 | `attempts` | integer | Pass attempts |
 | `passing_yards` | integer | Passing yards |
@@ -257,8 +259,8 @@ Each player's box-score stats for each game they played.
 | `season` | integer | Season |
 | `week` | integer | Week |
 | `season_type` | varchar | REG or POST |
-| `team` | varchar | Team |
-| `opponent` | varchar | Opponent |
+| `team` | varchar | Team (current code; matches games.home_franchise / away_franchise) |
+| `opponent` | varchar | Opponent (current code) |
 | `completions` | integer | Completions |
 | `attempts` | integer | Pass attempts |
 | `passing_yards` | integer | Passing yards |
@@ -332,7 +334,7 @@ Team ratings after every week of every season since 1999 (from week 3, when ther
 | `season` | integer | Season |
 | `week` | integer | Ratings after this week's games (uses only games through this week) |
 | `stage` | varchar | REG or POST |
-| `team` | varchar | Team code (links to teams) |
+| `team` | varchar | Team code as it was that season (SD, OAK, STL before the moves; links to teams) |
 | `rating` | double | The rating. For margin_ls: points better (+) or worse (-) than an average team on a neutral field |
 | `rank` | integer | Rank that week, 1 = best |
 | `games` | integer | Games the team had played so far |
@@ -355,8 +357,8 @@ Every game's prediction from the ratings before it was played, graded against th
 | `game_id` | varchar | Game ID (links to games) |
 | `season` | integer | Season |
 | `week` | integer | Week |
-| `home_team` | varchar | Home team |
-| `away_team` | varchar | Away team |
+| `home_team` | varchar | Home team code as it was that season (same as games.home_team) |
+| `away_team` | varchar | Away team code as it was that season |
 | `neutral_site` | boolean | Played at a neutral site (no home field) |
 | `predicted_margin` | double | Predicted home margin from the ratings before this week: positive = home team favored |
 | `home_win_prob` | double | Predicted chance the home team wins |
@@ -379,7 +381,7 @@ One row per team per season: regular-season record, scoring, efficiency (EPA per
 | Column | Type | Description |
 |---|---|---|
 | `season` | integer | Season |
-| `team` | varchar | Team code (links to teams) |
+| `team` | varchar | Team code as it was that season (links to teams) |
 | `franchise` | varchar | Franchise code, the same across relocations (OAK -> LV, SD -> LAC, STL -> LA) |
 | `conference` | varchar | AFC or NFC |
 | `division` | varchar | Division |
@@ -429,8 +431,8 @@ Every coaching decision with a clear set of choices: each 4th down (go, punt or 
 | `season` | integer | Season |
 | `week` | integer | Week |
 | `season_type` | varchar | REG or POST |
-| `posteam` | varchar | Team making the decision |
-| `defteam` | varchar | Defending team |
+| `posteam` | varchar | Team making the decision (current code; compare with games.home_franchise, not home_team) |
+| `defteam` | varchar | Defending team (current code) |
 | `situation` | varchar | fourth_down or after_touchdown |
 | `choice` | varchar | fourth_down: go, punt or field_goal. after_touchdown: kick or go_for_2 |
 | `qtr` | tinyint | Quarter (5 = overtime) |

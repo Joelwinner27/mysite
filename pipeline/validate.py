@@ -59,6 +59,18 @@ CHECKS = [
           union select team from nfl.team_games union select opponent from nfl.team_games
           union select team from nfl.player_games
         ) where t is not null and t not in (select team from nfl.teams)""", 0),
+    # games keeps the code a team had that season (SD, OAK, STL); plays, team_games and player_games
+    # use today's (LAC, LV, LA). home_franchise / away_franchise bridge the two, so they must agree.
+    ("ERROR", "games: home_franchise / away_franchise match the play-by-play's team codes", """
+        select count(distinct g.game_id) from nfl.games g join nfl.plays p using (game_id)
+        where p.home_team is distinct from g.home_franchise or p.away_team is distinct from g.away_franchise""", 0),
+    ("ERROR", "team_games: team is one of the game's two franchises", """
+        select count(*) from nfl.team_games tg join nfl.games g using (game_id)
+        where tg.team not in (g.home_franchise, g.away_franchise)""", 0),
+    ("ERROR", "team_seasons: every team-season with plays has EPA (play stats joined by franchise)", """
+        select count(*) from nfl.team_seasons
+        where off_epa_per_play is null
+          and season in (select distinct season from nfl.plays where season_type = 'REG')""", 0),
     # nflverse has no play-by-play for these three games; anything beyond them is a new gap.
     ("ERROR", "plays: every completed game has plays (except 3 known source gaps)", """
         select count(*) from nfl.games

@@ -106,8 +106,10 @@ nfl:
       game_date: { sql: "try_cast(src.gameday as date)", desc: "Date played" }
       weekday: "Day of the week"
       kickoff: { sql: "src.gametime", desc: "Kickoff time, Eastern" }
-      home_team: "Home team code (links to teams)"
-      away_team: "Away team code (links to teams)"
+      home_team: "Home team code as it was that season, so old codes for teams that moved (SD, OAK, STL). Links to teams and ratings"
+      away_team: "Away team code as it was that season (see home_team)"
+      home_franchise: { sql: "(select t.franchise from nfl.teams t where t.team = src.home_team)", desc: "Home team's current code (SD -> LAC, OAK -> LV, STL -> LA). plays, decisions, team_games and player_games use these codes, so compare posteam or team with this, not home_team" }
+      away_franchise: { sql: "(select t.franchise from nfl.teams t where t.team = src.away_team)", desc: "Away team's current code (see home_franchise)" }
       home_score: "Home team's final score"
       away_score: "Away team's final score"
       result: "Home score minus away score"
@@ -148,10 +150,10 @@ nfl:
       season: "Season"
       week: "Week"
       season_type: "REG or POST"
-      posteam: "Team with the ball"
-      defteam: "Team on defense"
-      home_team: "Home team"
-      away_team: "Away team"
+      posteam: "Team with the ball (current code: LAC, LV and LA even before those teams moved)"
+      defteam: "Team on defense (current code)"
+      home_team: "Home team (current code; matches games.home_franchise, not games.home_team)"
+      away_team: "Away team (current code; matches games.away_franchise)"
       # clock
       qtr: { sql: "cast(src.qtr as tinyint)", desc: "Quarter; 5 is overtime" }
       clock: { sql: "src.time", desc: "Game clock at the snap, MM:SS" }
@@ -238,8 +240,8 @@ nfl:
       season: "Season"
       week: "Week"
       season_type: "REG or POST"
-      team: "Team"
-      opponent: { sql: "src.opponent_team", desc: "Opponent" }
+      team: "Team (current code; matches games.home_franchise / away_franchise)"
+      opponent: { sql: "src.opponent_team", desc: "Opponent (current code)" }
       completions: "Completions"
       attempts: "Pass attempts"
       passing_yards: "Passing yards"
@@ -280,8 +282,8 @@ nfl:
       season: "Season"
       week: "Week"
       season_type: "REG or POST"
-      team: "Team"
-      opponent: { sql: "src.opponent_team", desc: "Opponent" }
+      team: "Team (current code; matches games.home_franchise / away_franchise)"
+      opponent: { sql: "src.opponent_team", desc: "Opponent (current code)" }
       completions: "Completions"
       attempts: "Pass attempts"
       passing_yards: "Passing yards"
@@ -347,7 +349,7 @@ nfl:
       season: "Season"
       week: "Ratings after this week's games (uses only games through this week)"
       stage: "REG or POST"
-      team: "Team code (links to teams)"
+      team: "Team code as it was that season (SD, OAK, STL before the moves; links to teams)"
       rating: "The rating. For margin_ls: points better (+) or worse (-) than an average team on a neutral field"
       rank: "Rank that week, 1 = best"
       games: "Games the team had played so far"
@@ -365,8 +367,8 @@ nfl:
       game_id: "Game ID (links to games)"
       season: "Season"
       week: "Week"
-      home_team: "Home team"
-      away_team: "Away team"
+      home_team: "Home team code as it was that season (same as games.home_team)"
+      away_team: "Away team code as it was that season"
       neutral_site: "Played at a neutral site (no home field)"
       predicted_margin: "Predicted home margin from the ratings before this week: positive = home team favored"
       home_win_prob: "Predicted chance the home team wins"
@@ -384,7 +386,7 @@ nfl:
     built_by: team_seasons.sql
     columns:
       season: "Season"
-      team: "Team code (links to teams)"
+      team: "Team code as it was that season (links to teams)"
       franchise: "Franchise code, the same across relocations (OAK -> LV, SD -> LAC, STL -> LA)"
       conference: "AFC or NFC"
       division: "Division"
@@ -429,8 +431,8 @@ nfl:
       season: "Season"
       week: "Week"
       season_type: "REG or POST"
-      posteam: "Team making the decision"
-      defteam: "Defending team"
+      posteam: "Team making the decision (current code; compare with games.home_franchise, not home_team)"
+      defteam: "Defending team (current code)"
       situation: "fourth_down or after_touchdown"
       choice: "fourth_down: go, punt or field_goal. after_touchdown: kick or go_for_2"
       qtr: "Quarter (5 = overtime)"
