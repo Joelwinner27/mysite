@@ -30,6 +30,11 @@ CHECKS = [
         select (select count(*) from nfl_raw.play_by_play where nullif(play_type, '') is not null)
              - (select count(*) from nfl.plays)""", 0),
     # (severity, name, sql returning a count of bad rows, tolerance)
+    ("ERROR", "injuries, rosters_weekly, snap_counts: every team code is a current code in teams", """
+        select count(*) from (
+          select team from nfl.injuries union all select team from nfl.rosters_weekly
+          union all select team from nfl.snap_counts union all select opponent from nfl.snap_counts)
+        where team not in (select franchise from nfl.teams)""", 0),
     ("ERROR", "games: every completed season has the right number of games", f"""
         with e as ({EXPECTED_GAMES}),
         a as (select season,

@@ -48,6 +48,23 @@ nfl_raw:
     source: stats_player/stats_player_week_*.parquet
     partition_by: season
     columns: all
+  injuries:
+    description: "nflverse weekly injury reports exactly as published (2009 on): game status and practice participation."
+    grain: "One row per player per team per week on the injury report"
+    source: injuries/injuries_*.parquet
+    columns: all
+  weekly_rosters:
+    description: "nflverse weekly rosters exactly as published (2002 on): every player on a team each week, with roster status."
+    grain: "One row per player per team per week"
+    source: weekly_rosters/roster_weekly_*.parquet
+    partition_by: season
+    columns: all
+  snap_counts:
+    description: "nflverse snap counts exactly as published (2012 on, from Pro Football Reference), the version with NFL player IDs."
+    grain: "One row per player per game"
+    source: snap_counts/snap_counts_new_*.parquet
+    partition_by: season
+    columns: all
 
 nfl:
   teams:
@@ -323,6 +340,71 @@ nfl:
       pat_att: "Extra points attempted"
       fantasy_points: "Fantasy points, standard scoring"
       fantasy_points_ppr: "Fantasy points, PPR scoring"
+
+  injuries:
+    description: "Each week's official injury report since 2009: who was listed, with what, how they practiced and their game status (Out, Doubtful, Questionable). The current week's report updates through the week."
+    grain: "One row per player per team per week on the report"
+    key: [season, week, game_type, team, player_id]
+    from: nfl_raw.injuries
+    filter: "src.gsis_id is not null"
+    dedupe: "src.date_modified desc nulls last, case src.report_status when 'Out' then 1 when 'Doubtful' then 2 when 'Questionable' then 3 else 4 end"   # a few players appear twice in a week when their status changed: keep the latest
+    columns:
+      season: { sql: "src.season::int", desc: "Season" }
+      week: { sql: "src.week::int", desc: "Week" }
+      game_type: "REG or a playoff round (WC, DIV, CON, SB)"
+      team: { sql: "case src.team when 'ARZ' then 'ARI' when 'BLT' then 'BAL' when 'CLV' then 'CLE' when 'HST' then 'HOU' when 'SL' then 'LA' when 'STL' then 'LA' when 'OAK' then 'LV' when 'SD' then 'LAC' else src.team end", desc: "Team's current code, so OAK is LV, SD is LAC and STL is LA, as in plays and player_games" }
+      player_id: { sql: "src.gsis_id", desc: "Player ID (links to players and player_games)" }
+      player: { sql: "src.full_name", desc: "Player name" }
+      position: "Position"
+      status: { sql: "src.report_status", desc: "Game status: Out, Doubtful or Questionable (Probable until 2016). Empty if listed for practice only. The final report of the week, if it changed" }
+      injury: { sql: "src.report_primary_injury", desc: "Injury on the game status report (e.g. Knee)" }
+      injury_2: { sql: "src.report_secondary_injury", desc: "Second injury, if any" }
+      practice: { sql: "nullif(trim(src.practice_status), '')", desc: "Practice participation, e.g. Did Not Participate In Practice, Limited Participation in Practice" }
+
+  rosters_weekly:
+    description: "Every player on every team each week since 2002, with roster status: active (ACT), inactive for the game (INA), reserve lists such as injured reserve (RES), practice squad (DEV) and more."
+    grain: "One row per player per team per week"
+    key: [season, week, game_type, team, player_id]
+    from: nfl_raw.weekly_rosters
+    partition_by: season
+    filter: "src.gsis_id is not null"   # ~140 rows, mostly practice squad, with no player ID
+    dedupe: "case src.status when 'ACT' then 1 when 'INA' then 2 when 'RES' then 3 when 'DEV' then 4 else 5 end"   # before 2016 a player who moved mid-week is listed twice (e.g. ACT and TRD): keep the most active status
+    columns:
+      season: "Season"
+      week: "Week"
+      game_type: "REG or a playoff round (WC, DIV, CON, SB)"
+      team: { sql: "case src.team when 'ARZ' then 'ARI' when 'BLT' then 'BAL' when 'CLV' then 'CLE' when 'HST' then 'HOU' when 'SL' then 'LA' when 'STL' then 'LA' when 'OAK' then 'LV' when 'SD' then 'LAC' else src.team end", desc: "Team's current code, so OAK is LV, SD is LAC and STL is LA, as in plays and player_games" }
+      player_id: { sql: "src.gsis_id", desc: "Player ID (links to players and player_games)" }
+      player: { sql: "src.full_name", desc: "Player name" }
+      position: "Position"
+      depth_chart_position: "Position on the depth chart"
+      jersey_number: "Jersey number"
+      status: "Roster status: ACT active, INA inactive for that game, RES reserve (injured reserve and others), DEV practice squad, CUT, RET retired, and a few rarer codes"
+      status_code: { sql: "src.status_description_abbr", desc: "NFL roster status code (e.g. A01 active, R01 injured reserve, P01 practice squad)" }
+      years_exp: "Years of NFL experience"
+
+  snap_counts:
+    description: "Offensive, defensive and special teams snaps for each player in each game since 2012, from Pro Football Reference. Unlike player_games, it includes players who played but recorded no stats."
+    grain: "One row per player per game"
+    key: [game_id, player_id]
+    from: nfl_raw.snap_counts
+    partition_by: season
+    columns:
+      game_id: "Game ID (links to games)"
+      season: "Season"
+      week: "Week"
+      game_type: "REG or a playoff round (WC, DIV, CON, SB)"
+      team: { sql: "case src.team when 'ARZ' then 'ARI' when 'BLT' then 'BAL' when 'CLV' then 'CLE' when 'HST' then 'HOU' when 'SL' then 'LA' when 'STL' then 'LA' when 'OAK' then 'LV' when 'SD' then 'LAC' else src.team end", desc: "Team's current code, so OAK is LV, SD is LAC and STL is LA, as in plays and player_games" }
+      opponent: { sql: "case src.opponent when 'ARZ' then 'ARI' when 'BLT' then 'BAL' when 'CLV' then 'CLE' when 'HST' then 'HOU' when 'SL' then 'LA' when 'STL' then 'LA' when 'OAK' then 'LV' when 'SD' then 'LAC' else src.opponent end", desc: "Opponent's current code (see team)" }
+      player_id: { sql: "src.gsis_id", desc: "Player ID (links to players and player_games)" }
+      player: "Player name"
+      position: "Position"
+      offense_snaps: "Offensive snaps played"
+      offense_pct: "Share of the team's offensive snaps, 0 to 1"
+      defense_snaps: "Defensive snaps played"
+      defense_pct: "Share of the team's defensive snaps, 0 to 1"
+      st_snaps: "Special teams snaps played"
+      st_pct: "Share of the team's special teams snaps, 0 to 1"
 
   # ── Derived (gold): computed by a script from the clean tables, not copied from a source ──
 

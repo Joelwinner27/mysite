@@ -29,7 +29,10 @@ def clean_sql(t):
     """The SELECT behind a clean view. Also used by export.py."""
     select = ",\n  ".join(f"{c['sql']} as \"{col}\"" for col, c in t["columns"].items())
     where = f"\nwhere {t['filter']}" if t.get("filter") else ""
-    return f"select\n  {select}\nfrom {t['from']} as src{where}"
+    # `dedupe: <order by>` keeps one row per key: the first in that order.
+    qualify = (f"\nqualify row_number() over (partition by {', '.join(t['key'])} order by {t['dedupe']}) = 1"
+               if t.get("dedupe") else "")
+    return f"select\n  {select}\nfrom {t['from']} as src{where}{qualify}"
 
 
 def build_clean(con, schema, name, t):

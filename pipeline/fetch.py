@@ -30,6 +30,9 @@ WANTED = {
     "players": r"players\.parquet",
     "stats_team": r"stats_team_week_(?P<season>\d{4})\.parquet",
     "stats_player": r"stats_player_week_(?P<season>\d{4})\.parquet",
+    "injuries": r"injuries_(?P<season>\d{4})\.parquet",
+    "weekly_rosters": r"roster_weekly_(?P<season>\d{4})\.parquet",
+    "snap_counts": r"snap_counts_new_(?P<season>\d{4})\.parquet",  # the "new" files carry gsis_id
 }
 # Files nflverse refreshes daily for small changes (rosters): take at most one update a week.
 WEEKLY = {"players/players.parquet"}

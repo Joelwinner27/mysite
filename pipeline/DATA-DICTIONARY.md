@@ -116,7 +116,7 @@ Every play since 1999 with down, distance, field position, score, result and mod
 - **One row per:** play
 - **Key:** `game_id, play_id`
 - **Built from:** `nfl_raw.play_by_play`
-- **Rows:** 1,271,846  ·  **Size:** 98.5 MB in 28 file(s)
+- **Rows:** 1,271,867  ·  **Size:** 98.5 MB in 28 file(s)
 
 | Column | Type | Description |
 |---|---|---|
@@ -300,6 +300,80 @@ Each player's box-score stats for each game they played.
 | `pat_att` | integer | Extra points attempted |
 | `fantasy_points` | double | Fantasy points, standard scoring |
 | `fantasy_points_ppr` | double | Fantasy points, PPR scoring |
+
+## `nfl.injuries`
+
+Each week's official injury report since 2009: who was listed, with what, how they practiced and their game status (Out, Doubtful, Questionable). The current week's report updates through the week.
+
+- **One row per:** player per team per week on the report
+- **Key:** `season, week, game_type, team, player_id`
+- **Built from:** `nfl_raw.injuries`
+- **Rows:** 95,539  ·  **Size:** 0.6 MB in 1 file(s)
+
+| Column | Type | Description |
+|---|---|---|
+| `season` | integer | Season |
+| `week` | integer | Week |
+| `game_type` | varchar | REG or a playoff round (WC, DIV, CON, SB) |
+| `team` | varchar | Team's current code, so OAK is LV, SD is LAC and STL is LA, as in plays and player_games |
+| `player_id` | varchar | Player ID (links to players and player_games) |
+| `player` | varchar | Player name |
+| `position` | varchar | Position |
+| `status` | varchar | Game status: Out, Doubtful or Questionable (Probable until 2016). Empty if listed for practice only. The final report of the week, if it changed |
+| `injury` | varchar | Injury on the game status report (e.g. Knee) |
+| `injury_2` | varchar | Second injury, if any |
+| `practice` | varchar | Practice participation, e.g. Did Not Participate In Practice, Limited Participation in Practice |
+
+## `nfl.rosters_weekly`
+
+Every player on every team each week since 2002, with roster status: active (ACT), inactive for the game (INA), reserve lists such as injured reserve (RES), practice squad (DEV) and more.
+
+- **One row per:** player per team per week
+- **Key:** `season, week, game_type, team, player_id`
+- **Built from:** `nfl_raw.weekly_rosters`
+- **Rows:** 925,395  ·  **Size:** 3.4 MB in 25 file(s)
+
+| Column | Type | Description |
+|---|---|---|
+| `season` | integer | Season |
+| `week` | integer | Week |
+| `game_type` | varchar | REG or a playoff round (WC, DIV, CON, SB) |
+| `team` | varchar | Team's current code, so OAK is LV, SD is LAC and STL is LA, as in plays and player_games |
+| `player_id` | varchar | Player ID (links to players and player_games) |
+| `player` | varchar | Player name |
+| `position` | varchar | Position |
+| `depth_chart_position` | varchar | Position on the depth chart |
+| `jersey_number` | varchar | Jersey number |
+| `status` | varchar | Roster status: ACT active, INA inactive for that game, RES reserve (injured reserve and others), DEV practice squad, CUT, RET retired, and a few rarer codes |
+| `status_code` | varchar | NFL roster status code (e.g. A01 active, R01 injured reserve, P01 practice squad) |
+| `years_exp` | integer | Years of NFL experience |
+
+## `nfl.snap_counts`
+
+Offensive, defensive and special teams snaps for each player in each game since 2012, from Pro Football Reference. Unlike player_games, it includes players who played but recorded no stats.
+
+- **One row per:** player per game
+- **Key:** `game_id, player_id`
+- **Built from:** `nfl_raw.snap_counts`
+- **Rows:** 367,860  ·  **Size:** 3.6 MB in 15 file(s)
+
+| Column | Type | Description |
+|---|---|---|
+| `game_id` | varchar | Game ID (links to games) |
+| `season` | integer | Season |
+| `week` | integer | Week |
+| `game_type` | varchar | REG or a playoff round (WC, DIV, CON, SB) |
+| `team` | varchar | Team's current code, so OAK is LV, SD is LAC and STL is LA, as in plays and player_games |
+| `opponent` | varchar | Opponent's current code (see team) |
+| `player_id` | varchar | Player ID (links to players and player_games) |
+| `player` | varchar | Player name |
+| `position` | varchar | Position |
+| `offense_snaps` | integer | Offensive snaps played |
+| `offense_pct` | double | Share of the team's offensive snaps, 0 to 1 |
+| `defense_snaps` | integer | Defensive snaps played |
+| `defense_pct` | double | Share of the team's defensive snaps, 0 to 1 |
+| `st_snaps` | integer | Special teams snaps played |
+| `st_pct` | double | Share of the team's special teams snaps, 0 to 1 |
 
 ## `nfl.rating_systems`
 
@@ -522,10 +596,52 @@ nflverse weekly player stats exactly as published: all 150 columns, including ro
 
 - **One row per:** player per game
 - **Built from:** `nflverse stats_player/stats_player_week_*.parquet`
-- **Rows:** 490,578  ·  **Size:** 16.7 MB in 28 file(s)
+- **Rows:** 490,034  ·  **Size:** 16.6 MB in 28 file(s)
 
 <details><summary>All 150 columns</summary>
 
 `player_id`, `player_name`, `player_display_name`, `position`, `position_group`, `headshot_url`, `season`, `week`, `season_type`, `game_id`, `team`, `opponent_team`, `completions`, `attempts`, `passing_yards`, `passing_tds`, `passing_interceptions`, `sacks_suffered`, `sack_yards_lost`, `sack_fumbles`, `sack_fumbles_lost`, `passing_air_yards`, `passing_yards_after_catch`, `passing_first_downs`, `passing_epa`, `passing_cpoe`, `passing_2pt_conversions`, `pacr`, `passing_10`, `passing_16`, `passing_20`, `passing_40`, `carries`, `rushing_yards`, `rushing_tds`, `rushing_fumbles`, `rushing_fumbles_lost`, `rushing_first_downs`, `rushing_epa`, `rushing_2pt_conversions`, `rushing_10`, `rushing_12`, `rushing_20`, `rushing_40`, `receptions`, `targets`, `receiving_yards`, `receiving_tds`, `receiving_fumbles`, `receiving_fumbles_lost`, `receiving_air_yards`, `receiving_yards_after_catch`, `receiving_first_downs`, `receiving_epa`, `receiving_2pt_conversions`, `receiving_10`, `receiving_16`, `receiving_20`, `receiving_40`, `racr`, `target_share`, `air_yards_share`, `wopr`, `special_teams_tds`, `def_tackles_solo`, `def_tackles_with_assist`, `def_tackle_assists`, `def_tackles_for_loss`, `def_tackles_for_loss_yards`, `def_fumbles_forced`, `def_sacks`, `def_sack_yards`, `def_qb_hits`, `def_interceptions`, `def_interception_yards`, `def_pass_defended`, `def_tds`, `def_fumbles`, `def_safeties`, `def_punt_blocks`, `def_pat_blocks`, `def_fg_blocks`, `def_2pt_atts`, `def_2pt_made`, `misc_yards`, `fumble_recovery_own`, `fumble_recovery_yards_own`, `fumble_recovery_opp`, `fumble_recovery_yards_opp`, `fumble_recovery_tds`, `penalties`, `penalty_yards`, `fumbles_forced_by_opp`, `fumbles_not_forced`, `fumbles_out_of_bounds`, `fumbles_total`, `fumbles_lost_total`, `punt_returns`, `punt_return_yards`, `kickoff_returns`, `kickoff_return_yards`, `fg_made`, `fg_att`, `fg_missed`, `fg_blocked`, `fg_long`, `fg_pct`, `fg_made_0_19`, `fg_made_20_29`, `fg_made_30_39`, `fg_made_40_49`, `fg_made_50_59`, `fg_made_60_`, `fg_missed_0_19`, `fg_missed_20_29`, `fg_missed_30_39`, `fg_missed_40_49`, `fg_missed_50_59`, `fg_missed_60_`, `fg_made_list`, `fg_missed_list`, `fg_blocked_list`, `fg_made_distance`, `fg_missed_distance`, `fg_blocked_distance`, `pat_made`, `pat_att`, `pat_missed`, `pat_blocked`, `pat_pct`, `gwfg_made`, `gwfg_att`, `gwfg_missed`, `gwfg_blocked`, `gwfg_distance`, `pt_att`, `pt_blocked`, `pt_long`, `pt_yards`, `pt_inside_20`, `pt_out_of_bounds`, `pt_downed`, `pt_touchback`, `pt_fair_caught`, `pt_returned`, `pt_return_yards`, `pt_return_tds`, `pt_net_yards`, `fantasy_points`, `fantasy_points_ppr`
+
+</details>
+
+## `nfl_raw.injuries`
+
+nflverse weekly injury reports exactly as published (2009 on): game status and practice participation.
+
+- **One row per:** player per team per week on the injury report
+- **Built from:** `nflverse injuries/injuries_*.parquet`
+- **Rows:** 95,541  ·  **Size:** 1.2 MB in 1 file(s)
+
+<details><summary>All 17 columns</summary>
+
+`season`, `game_type`, `team`, `week`, `gsis_id`, `position`, `full_name`, `first_name`, `last_name`, `report_primary_injury`, `report_secondary_injury`, `report_status`, `practice_primary_injury`, `practice_secondary_injury`, `practice_status`, `date_modified`, `season_type`
+
+</details>
+
+## `nfl_raw.weekly_rosters`
+
+nflverse weekly rosters exactly as published (2002 on): every player on a team each week, with roster status.
+
+- **One row per:** player per team per week
+- **Built from:** `nflverse weekly_rosters/roster_weekly_*.parquet`
+- **Rows:** 942,988  ·  **Size:** 12.5 MB in 25 file(s)
+
+<details><summary>All 36 columns</summary>
+
+`season`, `team`, `position`, `depth_chart_position`, `jersey_number`, `status`, `full_name`, `first_name`, `last_name`, `birth_date`, `height`, `weight`, `college`, `gsis_id`, `espn_id`, `sportradar_id`, `yahoo_id`, `rotowire_id`, `pff_id`, `pfr_id`, `fantasy_data_id`, `sleeper_id`, `years_exp`, `headshot_url`, `ngs_position`, `week`, `game_type`, `status_description_abbr`, `football_name`, `esb_id`, `gsis_it_id`, `smart_id`, `entry_year`, `rookie_year`, `draft_club`, `draft_number`
+
+</details>
+
+## `nfl_raw.snap_counts`
+
+nflverse snap counts exactly as published (2012 on, from Pro Football Reference), the version with NFL player IDs.
+
+- **One row per:** player per game
+- **Built from:** `nflverse snap_counts/snap_counts_new_*.parquet`
+- **Rows:** 367,860  ·  **Size:** 5.9 MB in 15 file(s)
+
+<details><summary>All 18 columns</summary>
+
+`game_id`, `snap_id`, `pfr_game_id`, `season`, `game_type`, `week`, `player`, `pfr_player_id`, `gsis_id`, `position`, `team`, `opponent`, `offense_snaps`, `offense_pct`, `defense_snaps`, `defense_pct`, `st_snaps`, `st_pct`
 
 </details>
