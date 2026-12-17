@@ -11,9 +11,9 @@ stats:
 chart: "/analysis/go-for-two/chart.png"
 chartCaption: "Win probability of each plan by two-point rate, assuming two touchdowns, automatic extra points and a 50/50 overtime."
 thumbnail: "/analysis/go-for-two/chart.png"
-data: "None. Every number comes from the formulas."
+data: "The formulas need none. The section on what teams actually do uses the decisions table in this site's database, from nflverse play by play."
 code: "https://github.com/Joelwinner27/mysite/blob/main/analysis/quick-hits/go-for-two.R"
-tools: ["R", "ggplot2", "JavaScript"]
+tools: ["R", "ggplot2", "JavaScript", "SQL", "DuckDB"]
 ---
 
 You're down 14 late and you just scored. Kick the extra point, or go for 2? Most coaches kick, kick again after the next touchdown, and play for overtime. The math says go for 2 now.
@@ -149,3 +149,129 @@ Move the sliders to try your own numbers. Drag on the chart to change the two-po
 
 <div id="g2-sim"></div>
 <script src="/analysis/go-for-two/chart.js" defer></script>
+
+## What teams actually do
+
+The database has every try after a touchdown since 1999. The queries below find the exact spot this post is about: down 14 in the fourth quarter, score a touchdown to trail by 8, then choose. Both stop at December 16, 2026, so they match the text; delete the date line to bring them up to date.
+
+### Coaches have come around
+
+With 8 minutes or less left, roughly the last two possessions, teams kicked every single time from 2002 through 2017. The first try in years came in 2018, and since 2023 teams have gone for 2 in **20 of 35** chances, 57%.
+
+<div id="g2-trend"></div>
+
+<textarea class="sql-cell" id="g2-trend-sql" data-autorun>
+-- Down 14, scored a touchdown with 8 minutes or less left to trail by 8: kick or go for 2?
+SELECT
+  d.season,
+  count(*) FILTER (WHERE d.choice = 'go_for_2') AS went_for_2,
+  count(*) FILTER (WHERE d.choice = 'kick') AS kicked
+FROM nfl.decisions d
+JOIN nfl.games g USING (game_id)
+WHERE d.situation = 'after_touchdown'
+  AND d.score_differential = -8
+  AND d.qtr = 4
+  AND d.game_seconds_remaining <= 8 * 60
+  AND g.game_date <= DATE '2026-12-16'
+GROUP BY d.season
+ORDER BY d.season
+</textarea>
+
+### Does it work?
+
+The math above skips the hard part. It assumes you score another touchdown and the other team doesn't score first, but a coach has to choose before knowing either. So start with every real chance and walk down to the games where that assumption held, over the whole fourth quarter:
+
+| | Kicked | Went for 2 | All |
+|---|---|---|---|
+| Scored to trail by 8 | 402 | 50 | 452 |
+| ✗ Nobody scored again | 174 | 26 | 200 |
+| ✗ The other team scored first | 131 | 13 | 144 |
+| ✗ Something else first (own field goal, safety) | 6 | 2 | 8 |
+| **✓ Same team scored a touchdown next** | **91** | **9** | **100** |
+| Then won | 42 | 5 | |
+| **Win rate** | **46%** | **56%** | |
+| What the math predicts | 46% | 59% | |
+
+Only about **1 in 5** teams get to the moment this post is about. In the other 4, the choice doesn't change the result: of the 352 teams that didn't score next, 5 won.
+
+### What it's worth when you decide
+
+The gain only shows up in that 1 in 5, so at the moment of the choice it's worth:
+
+$$
+\underbrace{22\%}_{\text{you score next}} \times \underbrace{(59.0\% - 45.6\%)}_{\text{the edge when you do}} \approx 3 \text{ points of win probability}
+$$
+
+That's small, but it's free. Going for 2 costs nothing in the games you were going to lose anyway, and it turns a coin flip into a 59% favorite in the ones where you score again. With 8 minutes or less left, it's 18% × 13.4, about 2.4 points.
+
+### Do real games agree?
+
+- **Kicking: the math nails it.** 91 games is a fair sample, and 46% lands right on the 46% prediction.
+- **Going for 2: too early to tell.** 9 games isn't a large enough sample size. And 2 of the 5 wins came after both 2 point tries failed, on a field goal at the end, which isn't the plan working.
+- **A 3 point edge is too small to see in the full count yet.** Across all 452 chances, teams that kicked won 12% and teams that went for 2 won 10%. With only 50 tries, that gap is well within chance.
+
+It will take years of games before real results can settle it, which is why this post leans on the math. The query behind the walkdown is below. It reads every scoring play since 1999, so the first run takes about half a minute. Change `15 * 60` to `8 * 60` to see only the last 8 minutes.
+
+<textarea class="sql-cell">
+-- Every time a team scored a 4th quarter touchdown to trail by 8,
+-- walked down to the games where this post's assumption held:
+-- the same team scored the next touchdown before anyone else scored.
+WITH first_td AS (
+  SELECT
+    d.game_id,
+    d.play_id,
+    d.posteam,
+    d.choice,
+    CASE WHEN d.posteam = h.franchise
+         THEN g.home_score > g.away_score
+         ELSE g.away_score > g.home_score END AS won
+  FROM nfl.decisions d
+  JOIN nfl.games g USING (game_id)
+  -- games keeps old team codes (SD, OAK, STL); plays use today's (LAC, LV, LA)
+  JOIN nfl.teams h ON h.team = g.home_team
+  WHERE d.situation = 'after_touchdown'
+    AND d.score_differential = -8
+    AND d.qtr = 4
+    AND d.game_seconds_remaining <= 15 * 60  -- try 8 * 60 for the last 8 minutes
+    AND g.game_date <= DATE '2026-12-16'
+),
+-- The first score after the try, if any
+next_score AS (
+  SELECT
+    f.game_id,
+    f.play_id,
+    arg_min(
+      CASE WHEN p.touchdown = 1 AND p.td_team = f.posteam THEN 'Same team scored a touchdown next'
+           WHEN p.touchdown = 1 OR (p.field_goal_result = 'made' AND p.posteam <> f.posteam)
+             THEN 'The other team scored first'
+           ELSE 'Something else first (own field goal, safety)' END,
+      p.play_id) AS what
+  FROM first_td f
+  JOIN nfl.plays p
+    ON p.game_id = f.game_id
+   AND p.play_id > f.play_id
+   AND (p.touchdown = 1 OR p.field_goal_result = 'made' OR p.safety = 1)
+  GROUP BY f.game_id, f.play_id
+),
+steps AS (
+  SELECT
+    f.choice,
+    f.won,
+    coalesce(n.what, 'Nobody scored again') AS what
+  FROM first_td f
+  LEFT JOIN next_score n USING (game_id, play_id)
+)
+SELECT
+  what AS "What happened next",
+  count(*) FILTER (WHERE choice = 'kick') AS "Kicked",
+  count(*) FILTER (WHERE choice = 'go_for_2') AS "Went for 2",
+  count(*) AS "All",
+  round(100 * count(*) / sum(count(*)) OVER ())::int || '%' AS "Share",
+  count(*) FILTER (WHERE won) AS "Won"
+FROM steps
+GROUP BY what
+ORDER BY count(*) DESC
+</textarea>
+
+<script type="module" src="/sql/cell.js"></script>
+<script type="module" src="/analysis/go-for-two/trend.js"></script>
