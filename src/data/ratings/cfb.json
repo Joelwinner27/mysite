@@ -1,7 +1,7 @@
 {
  "league": "cfb",
  "season": 2026,
- "updated": "2026-12-17T06:04:11-0500",
+ "updated": "2026-12-18T06:02:10-0500",
  "games": 905,
  "fbs_teams": 138,
  "hfa": 3.28,
@@ -235,7 +235,7 @@
     "lo": "BOIS",
     "model_margin": 22.2,
     "p": 0.933,
-    "vegas": -18.5,
+    "vegas": -17.5,
     "feeds": 4
    },
    {
@@ -247,7 +247,7 @@
     "lo": "IOWA",
     "model_margin": 6.8,
     "p": 0.677,
-    "vegas": -4.5,
+    "vegas": -4.0,
     "feeds": 3
    },
    {
@@ -259,7 +259,7 @@
     "lo": "TTU",
     "model_margin": 12.1,
     "p": 0.793,
-    "vegas": -8.5,
+    "vegas": -7.0,
     "feeds": 2
    }
   ],
