@@ -1,0 +1,379 @@
+---
+// The body of "Intuitive methodology for predicting TD scorers" (/analysis/first-touchdown/).
+// Its title, summary and date live in src/content/analysis/first-touchdown.md.
+// Math is typed with KaTeX at build time: M() for a line of its own, I() inside a sentence.
+import katex from "katex";
+import calcSql from "./first-touchdown-calc.sql?raw";
+const M = (s: string) => katex.renderToString(s, { displayMode: true, throwOnError: false });
+const I = (s: string) => katex.renderToString(s, { displayMode: false, throwOnError: false });
+
+// A real first TD board for one game this season (book, game and players left out), in American odds.
+const board = [300, 750, 800, 1000, 1300, 1400, 1400, 1600, 2200, 2200, 2500, 3000, 3300, 3500, 4500, 4500, 4500, 5000, 5000, 5500, 6000, 8000, 10000, 10000, 10000, 10000, 10000, 10000];
+const bp = board.map((o) => 100 / (o + 100));
+const bsum = bp.reduce((a, b) => a + b, 0);
+const brows = board.map((o, i) => ({ x: I("x_{" + (i + 1) + "}"), o: "+" + o, p: (bp[i] * 100).toFixed(1) + "%", f: ((bp[i] / bsum) * 100).toFixed(1) + "%" }));
+---
+    <p>This is the simplest way to price a touchdown scorer bet. It's the easiest version to understand and the worst at predicting, which makes it the baseline.</p>
+    <p>For this model we're going to look at three things:</p>
+    <ol class="three">
+      <li><b>Points.</b> How many points each team is expected to score, from the betting lines.</li>
+      <li><b>Touchdowns.</b> How many of those points turn into touchdowns.</li>
+      <li><b>Shares.</b> Each player's share of his team's touchdowns.</li>
+    </ol>
+    <p>Everything runs through one finished game, <b>Packers at Lions in week 14 of 2024</b>, using only what was known before kickoff. Every dark box is live SQL: it runs in your browser against this site's database, and you can edit it.</p>
+
+    <h2>First TD scorer</h2>
+    <p>Picture every touchdown in the game as a card flipped from a shuffled deck. Whoever's name is on the card scores it.</p>
+    <p>The deck isn't fair. Players who score more often hold more cards, and the team expected to score more holds more of the deck. Here's a made up deck of ten:</p>
+    <div class="worked">
+      <p>let</p>
+      <Fragment set:html={M(String.raw`\begin{aligned} D = \{&\text{Gibbs},\ \text{Montgomery},\ \text{St. Brown},\ L_1,\ L_2, \\ &\text{Jacobs},\ \text{Reed},\ G_1,\ G_2,\ G_3\} \end{aligned}`)} />
+      <Fragment set:html={M(String.raw`|D| = 10`)} />
+      <p class="aside">L = other Lions, G = other Packers</p>
+      <p>flip one card</p>
+      <Fragment set:html={M(String.raw`P(\text{Gibbs first}) = \frac{1}{|D|} = \frac{1}{10}`)} />
+      <p>in general</p>
+      <Fragment set:html={M(String.raw`P(i \text{ first}) = \frac{\text{cards}_i}{|D|}`)} />
+    </div>
+    <p>That's all a first touchdown bet is: one flip, and a player's chance is his share of the deck. The three steps below build the real deck for this game.</p>
+
+    <h3>Step 1: Points from the lines</h3>
+    <p>Vegas gives us two numbers: the total (both teams' points combined) and the spread (the gap between them). To use them, we have to assume one thing:</p>
+    <div class="worked">
+      <p>let <span set:html={I(String.raw`T`)} /> = total, <span set:html={I(String.raw`S`)} /> = spread, <span set:html={I(String.raw`M`)} /> = favorite's final margin, <span set:html={I(String.raw`C`)} /> = combined points</p>
+      <p>assume the lines are fair</p>
+      <Fragment set:html={M(String.raw`P(M > S) = P(M < S) = 0.5 \qquad P(C > T) = P(C < T) = 0.5`)} />
+      <p>⇒ treat the lines as the expected score</p>
+      <Fragment set:html={M(String.raw`\begin{aligned} E[\text{fav}] + E[\text{dog}] &= T \\ E[\text{fav}] - E[\text{dog}] &= S \end{aligned}`)} />
+      <Fragment set:html={M(String.raw`\Rightarrow\ E[\text{fav}] = \frac{T + S}{2} \qquad E[\text{dog}] = \frac{T - S}{2}`)} />
+      <p>given <span set:html={I(String.raw`T = 53,\ S = 3`)} /> (Lions favored)</p>
+      <Fragment set:html={M(String.raw`E[\text{DET}] = \tfrac{53 + 3}{2} = \mathbf{28.0} \qquad E[\text{GB}] = \tfrac{53 - 3}{2} = \mathbf{25.0}`)} />
+    </div>
+    <p>Fair means the line sits at the middle outcome, and treating the middle as the average is a small leap. Whether the lines really are fair is its own question. In the data, a positive <code>spread_line</code> means the home team is favored.</p>
+<textarea class="sql-cell" data-autorun>
+-- Expected points for each team: Packers at Lions, week 14 of 2024
+-- Delete the last line to see the whole week
+SELECT
+  week,
+  game_date,
+  away_team || ' @ ' || home_team AS game,
+  spread_line,
+  total_line,
+  (total_line - spread_line) / 2 AS away_pts,
+  (total_line + spread_line) / 2 AS home_pts
+FROM nfl.games
+WHERE season = 2024
+  AND week = 14
+  AND home_team = 'DET'
+</textarea>
+
+    <h3>Step 2: Points to touchdowns</h3>
+    <p>Points include field goals and extra points, so we need a conversion rate.</p>
+    <div class="worked">
+      <p>let <span set:html={I(String.raw`r`)} /> = touchdowns per point, <span set:html={I(String.raw`\lambda`)} /> = expected touchdowns</p>
+      <p>given 977 touchdowns and 8,879 points through week 13 of 2024</p>
+      <Fragment set:html={M(String.raw`r = \tfrac{977}{8879} = 0.110`)} />
+      <Fragment set:html={M(String.raw`\Rightarrow\quad \begin{aligned} \lambda_{\text{DET}} &= 28.0 \times 0.110 = 3.08 \\ \lambda_{\text{GB}} &= 25.0 \times 0.110 = 2.75 \\ \Lambda &= 3.08 + 2.75 = \mathbf{5.83} \end{aligned}`)} />
+    </div>
+    <p>So the Lions get 3.08 / 5.83 of the deck, or <b>528</b> of every 1,000 cards.</p>
+    <p>Not every touchdown belongs to an offense. Pick sixes, fumble returns and punt returns are non-offensive touchdowns.</p>
+    <div class="worked">
+      <p>let <span set:html={I(String.raw`o`)} /> = share of touchdowns scored by offenses</p>
+      <p>given 5.2% by a defense or special teams that season</p>
+      <Fragment set:html={M(String.raw`o = 1 - 0.052 = 0.948`)} />
+    </div>
+<textarea class="sql-cell" data-autorun>
+-- Touchdowns per point through week 13 of 2024, and the offense share
+WITH tds AS (
+  SELECT
+    count(*) AS touchdowns,
+    count(*) FILTER (WHERE td_team = posteam AND play_type IN ('pass', 'run')) AS offense_tds
+  FROM nfl.plays
+  WHERE season = 2024
+    AND season_type = 'REG'
+    AND week < 14
+    AND touchdown = 1
+    AND td_team IS NOT NULL
+),
+pts AS (
+  SELECT
+    sum(home_score + away_score) AS points
+  FROM nfl.games
+  WHERE season = 2024
+    AND game_type = 'REG'
+    AND week < 14
+)
+SELECT
+  touchdowns,
+  points,
+  round(touchdowns / points, 3) AS tds_per_point,
+  round(100 * offense_tds / touchdowns, 1) AS offense_pct
+FROM tds, pts
+</textarea>
+
+    <h3>Step 3: Each player's share</h3>
+    <p>Now split each team's offensive touchdowns among its players, by the share of the team's rushing and receiving touchdowns they'd scored so far.</p>
+    <div class="worked">
+      <p>let <span set:html={I(String.raw`s_i`)} /> = player <span set:html={I(String.raw`i`)} />'s share of his team's touchdowns so far</p>
+      <Fragment set:html={M(String.raw`\lambda_i = \lambda_{\text{team}} \times o \times s_i`)} />
+      <p>given Gibbs scored 11 of the Lions' 45</p>
+      <Fragment set:html={M(String.raw`\begin{aligned} s_{\text{Gibbs}} &= \tfrac{11}{45} = 0.244 \\ \Rightarrow\ \lambda_{\text{Gibbs}} &= 3.08 \times 0.948 \times 0.244 = \mathbf{0.71} \end{aligned}`)} />
+    </div>
+    <p>That's 0.71 of the game's 5.83 expected touchdowns, or <b>122</b> of the 1,000 cards.</p>
+<textarea class="sql-cell" data-autorun>
+-- Each Lions player's share of the team's touchdowns, weeks 1 to 13 of 2024
+SELECT
+  player,
+  position,
+  sum(coalesce(rushing_tds, 0)) AS rush_tds,
+  sum(coalesce(receiving_tds, 0)) AS rec_tds,
+  sum(coalesce(rushing_tds, 0) + coalesce(receiving_tds, 0)) AS tds,
+  round(100 * tds / sum(tds) OVER (), 1) AS share_pct
+FROM nfl.player_games
+WHERE season = 2024
+  AND season_type = 'REG'
+  AND week < 14
+  AND team = 'DET'
+GROUP BY player, position
+HAVING tds > 0
+ORDER BY tds DESC
+</textarea>
+    <p>Change <code>'DET'</code> to <code>'GB'</code> to see the Packers' split, or to any other team.</p>
+
+    <h3>The whole deck</h3>
+    <p>Do that for every player on both teams and the real deck looks like this:</p>
+    <figure id="deck" role="img" aria-label="The deck of 1,000 cards. Lions 528: Gibbs 122, Montgomery 122, St. Brown 100, other Lions 156, Lions defense and special teams 28. Packers 472: Jacobs 115, Reed 89, Kraft 77, other Packers 166, Packers defense and special teams 25.">
+      <div class="bteam">Lions · 528 cards</div>
+      <div class="brow"><span class="bn">Gibbs</span><span class="bt"><span class="hot" style="width:73.5%"></span></span><span class="bv">122</span></div>
+      <div class="brow"><span class="bn">Montgomery</span><span class="bt"><span class="l" style="width:73.5%"></span></span><span class="bv">122</span></div>
+      <div class="brow"><span class="bn">St. Brown</span><span class="bt"><span class="l" style="width:60.2%"></span></span><span class="bv">100</span></div>
+      <div class="brow"><span class="bn">Other Lions</span><span class="bt"><span class="l" style="width:94.0%"></span></span><span class="bv">156</span></div>
+      <div class="brow"><span class="bn">Lions D/ST</span><span class="bt"><span class="j" style="width:16.9%"></span></span><span class="bv">28</span></div>
+      <div class="bteam">Packers · 472 cards</div>
+      <div class="brow"><span class="bn">Jacobs</span><span class="bt"><span class="p" style="width:69.3%"></span></span><span class="bv">115</span></div>
+      <div class="brow"><span class="bn">Reed</span><span class="bt"><span class="p" style="width:53.6%"></span></span><span class="bv">89</span></div>
+      <div class="brow"><span class="bn">Kraft</span><span class="bt"><span class="p" style="width:46.4%"></span></span><span class="bv">77</span></div>
+      <div class="brow"><span class="bn">Other Packers</span><span class="bt"><span class="p" style="width:100.0%"></span></span><span class="bv">166</span></div>
+      <div class="brow"><span class="bn">Packers D/ST</span><span class="bt"><span class="j" style="width:15.1%"></span></span><span class="bv">25</span></div>
+      <figcaption>Packers at Lions, week 14 of 2024. Striped cards are non-offensive touchdowns.</figcaption>
+    </figure>
+    <h3>From cards to odds</h3>
+    <p>A first TD bet has one way to win, but two ways to lose:</p>
+    <div class="worked">
+      <Fragment set:html={M(String.raw`\begin{aligned} \text{win} &\iff i \text{ scores first} \\ \text{lose} &\iff \text{someone else scores first} \\ &\hspace{2.78em} \text{or no one scores at all} \end{aligned}`)} />
+    </div>
+    <figure class="ptree">
+      <svg viewBox="0 0 700 230" role="img" aria-label="Probability tree: the game has at least one touchdown or none. With a touchdown, Gibbs scores first and the bet wins, or someone else does and it loses. With no touchdown, it loses.">
+        <g class="ln">
+          <path d="M28 120 L210 62" /><path d="M28 120 L210 186" />
+          <path d="M290 62 L455 30" /><path d="M290 62 L455 100" />
+          <path d="M290 186 L455 186" />
+        </g>
+        <g class="pr">
+          <foreignObject x="20" y="52" width="160" height="36"><div class="fo" set:html={I(String.raw`1 - e^{-\Lambda}`)} /></foreignObject>
+          <foreignObject x="20" y="156" width="160" height="36"><div class="fo" set:html={I(String.raw`e^{-\Lambda}`)} /></foreignObject>
+          <foreignObject x="288" y="8" width="160" height="36"><div class="fo" set:html={I(String.raw`\lambda_i / \Lambda`)} /></foreignObject>
+          <foreignObject x="298" y="88" width="160" height="36"><div class="fo" set:html={I(String.raw`1 - \lambda_i / \Lambda`)} /></foreignObject>
+        </g>
+        <g class="nd">
+          <circle cx="22" cy="120" r="5" /><text x="6" y="150">kickoff</text>
+          <circle cx="216" cy="62" r="5" /><text x="226" y="67">a TD</text>
+          <circle cx="216" cy="186" r="5" /><text x="226" y="191">no TD</text>
+          <circle cx="461" cy="30" r="5" /><text x="471" y="35">Gibbs first</text>
+          <circle cx="461" cy="100" r="5" /><text x="471" y="105">someone else</text>
+          <circle cx="461" cy="186" r="5" /><text x="471" y="191">no card to flip</text>
+          <text class="win" x="610" y="35">⇒ win</text>
+          <text class="lose" x="610" y="105">⇒ lose</text>
+          <text class="lose" x="610" y="191">⇒ lose</text>
+        </g>
+      </svg>
+      <figcaption>The deck only covers the top branch: it assumes a card gets flipped. The bet wins on one path, so multiply along it.</figcaption>
+    </figure>
+    <div class="worked">
+      <p>assume each player's touchdowns arrive at random, at his own steady rate <span set:html={I(String.raw`\lambda_i`)} />, independent of everyone else</p>
+      <p>⇒ the first touchdown is a race, won in proportion to rate</p>
+      <Fragment set:html={M(String.raw`P(i \text{ first} \mid \text{at least one TD}) = \frac{\lambda_i}{\Lambda}`)} />
+      <p>⇒ the game's touchdown count is Poisson</p>
+      <Fragment set:html={M(String.raw`N \sim \text{Poisson}(\Lambda) \;\Rightarrow\; P(N \ge 1) = 1 - e^{-\Lambda}`)} />
+      <Fragment set:html={M(String.raw`\Rightarrow\ P(i \text{ first}) = \frac{\lambda_i}{\Lambda}\left(1 - e^{-\Lambda}\right)`)} />
+      <p>given <span set:html={I(String.raw`\lambda_{\text{Gibbs}} = 0.71,\ \Lambda = 5.83`)} /></p>
+      <Fragment set:html={M(String.raw`P(\text{Gibbs first}) = \frac{0.71}{5.83}\left(1 - e^{-5.83}\right) = \mathbf{12.2\%}`)} />
+    </div>
+    <p>With 5.83 touchdowns expected, a game with none happens about 0.3% of the time, so it barely matters here. It matters more in low totals: a game expecting 3 has none about 5% of the time.</p>
+    <p>To turn a chance into a price:</p>
+    <div class="worked">
+      <p>let <span set:html={I(String.raw`p`)} /> = chance the bet wins</p>
+      <Fragment set:html={M(String.raw`\text{American odds} = \begin{cases} +100 \cdot \dfrac{1 - p}{p} & p < 0.5 \\[8pt] -100 \cdot \dfrac{p}{1 - p} & p > 0.5 \end{cases}`)} />
+      <p>given <span set:html={I(String.raw`p = 0.122`)} /></p>
+      <Fragment set:html={M(String.raw`+100 \cdot \tfrac{0.878}{0.122} = \mathbf{+719}`)} />
+    </div>
+    <p>These are fair odds, the break even price with no sportsbook cut.</p>
+
+    <h2>Anytime TD scorer</h2>
+    <p>Same deck, more flips: <b>flip one card for every touchdown</b>, putting each one back and reshuffling before the next. Gibbs scores if his card turns up at least once.</p>
+    <div class="worked">
+      <p>let <span set:html={I(String.raw`q = \lambda_i / \Lambda`)} /> = his share of the deck, <span set:html={I(String.raw`N`)} /> = touchdowns in the game</p>
+      <p>given <span set:html={I(String.raw`N = n`)} /> flips</p>
+      <Fragment set:html={M(String.raw`P(\text{scores} \mid N = n) = 1 - (1 - q)^n`)} />
+      <p class="aside">three flips gives Gibbs 32.4%, five gives 47.9%, eight gives 64.8%</p>
+    </div>
+    <p>The game averages 5.83 touchdowns, but some have three and some have eight. This SQL weights each count by how likely it is:</p>
+<textarea class="sql-cell" data-autorun>
+-- Flip one card per touchdown: how often does Gibbs's card turn up?
+-- 5.832 = touchdowns expected in GB at DET, 0.122 = his share of the deck
+SELECT
+  n AS touchdowns_in_game,
+  round(100 * exp(-5.832) * pow(5.832, n) / factorial(n::int), 1) AS chance_of_that_many,
+  round(100 * (1 - pow(1 - 0.122, n)), 1) AS gibbs_scores_pct
+FROM range(0, 11) AS t(n)
+</textarea>
+    <p>Add it all up and it collapses into one short formula:</p>
+    <div class="worked">
+      <Fragment set:html={M(String.raw`\begin{aligned} P(\text{no score}) &= \sum_{n} P(N = n)\,(1 - q)^n \\ &= \sum_{n} \frac{e^{-\Lambda}\Lambda^n}{n!}(1 - q)^n \\ &= e^{-\Lambda}\, e^{\Lambda(1 - q)} = e^{-\Lambda q} = e^{-\lambda_i} \end{aligned}`)} />
+      <Fragment set:html={M(String.raw`\Rightarrow\ P(i \text{ anytime}) = 1 - e^{-\lambda_i}`)} />
+      <p>given <span set:html={I(String.raw`\lambda_{\text{Gibbs}} = 0.71`)} /></p>
+      <Fragment set:html={M(String.raw`P(\text{Gibbs anytime}) = 1 - e^{-0.71} = \mathbf{51.0\%} \;\Rightarrow\; -100 \cdot \tfrac{0.510}{0.490} = \mathbf{-104}`)} />
+    </div>
+    <p>Only his own expected touchdowns matter. How many the rest of the game has drops out.</p>
+
+    <h2>What happened</h2>
+    <p>The game had <b>eight</b> touchdowns, more than the 5.83 expected. The first card flipped was Montgomery's, a 3 yard run in the first quarter; at 12.2% he was tied with Gibbs as the likeliest first scorer. Gibbs caught a 2 yard touchdown before halftime, so his anytime card turned up too. One game proves nothing about a model, but it's a fair picture of how the deck plays out.</p>
+
+    <h2>Next week, every game</h2>
+    <p>The calculator runs the whole model as one query on next week's games, using the lines and stats in the database right now.</p>
+    <div id="ftd-calc"></div>
+    <details class="whole">
+      <summary>The whole query</summary>
+      <textarea class="sql-cell" id="ftd-sql" set:text={calcSql}></textarea>
+    </details>
+
+    <h2>Where it falls short</h2>
+    <ul>
+      <li><b>Injuries.</b> The model doesn't know who's playing. A player who's ruled out still gets his full share, and the teammates who pick up his touches don't get any extra.</li>
+      <li><b>Trades.</b> Only touchdowns with his current team count, so a player who was just traded starts near zero, no matter how good he is.</li>
+      <li><b>Small samples.</b> Shares come from a handful of games. A backup with one lucky touchdown can look like a real threat, and a starter who hasn't scored yet gets zero.</li>
+      <li><b>The first 15.</b> Most offenses script their first 15 or so plays, and the team that gets the ball first has the first shot to score. The model treats every minute of the game the same.</li>
+      <li><b>Lines set at 50/50.</b> Back in Step 1 we assumed every spread and total is set so each side wins half the time. If a line is off, every price in that game is off with it.</li>
+    </ul>
+
+    <h2>Reading a real board</h2>
+    <p>Here's a real sportsbook's first TD board for one game this season, with the players renamed <span set:html={I(String.raw`x_1, x_2, \dots, x_{28}`)} />.</p>
+    <div class="board">
+      {[brows.slice(0, 14), brows.slice(14)].map((half) => (
+        <table>
+          <thead><tr><th>player</th><th>odds</th><th>implied</th><th>no margin</th></tr></thead>
+          <tbody>{half.map((r) => <tr><td set:html={r.x} /><td>{r.o}</td><td>{r.p}</td><td>{r.f}</td></tr>)}</tbody>
+        </table>
+      ))}
+    </div>
+    <div class="worked">
+      <p>let <span set:html={I(String.raw`o_i`)} /> = the odds on <span set:html={I(String.raw`x_i`)} />, <span set:html={I(String.raw`p_i`)} /> = the chance they imply</p>
+      <Fragment set:html={M(String.raw`p_i = \frac{100}{o_i + 100} \qquad o_4 = +1000 \;\Rightarrow\; p_4 = \tfrac{100}{1100} = 9.1\%`)} />
+      <p>if the board were fair, the chances would add up to about 100%</p>
+      <Fragment set:html={M(String.raw`\sum_{i=1}^{28} p_i = \mathbf{125.9\%}`)} />
+      <p>assume the margin is spread in proportion: every player's chance is inflated by the same 25.9%</p>
+      <p>⇒ take it out by scaling everyone down by the same amount</p>
+      <Fragment set:html={M(String.raw`\tilde{p}_i = \frac{p_i}{\sum_j p_j} \qquad \tilde{p}_4 = \frac{9.1\%}{1.259} = \mathbf{7.2\%}`)} />
+    </div>
+    <p>That extra 25.9% is the book's cut. It may not be spread evenly: books tend to load more onto long shots (the favorite longshot bias), so treat the no margin column as a rough fair price.</p>
+    <p>A standard −110 spread only adds up to 104.8%. First TD boards carry some of the biggest markups in betting.</p>
+
+<script is:inline>
+  // Fit the preset SQL to the cell width before the cells start: long lines wrap instead of scrolling sideways.
+  // Comments carry on in a new "--" line; code breaks after a comma or before an operator, never inside quotes.
+  (function () {
+    const W = 76;
+    const inStr = (t, i) => (t.slice(0, i).match(/'/g) || []).length % 2 === 1;
+    function fit(line) {
+      if (line.length <= W) return [line];
+      const ind = line.match(/^\s*/)[0];
+      if (line.trim().startsWith("--")) {
+        const words = line.trim().slice(2).trim().split(" ");
+        const out = [];
+        let cur = ind + "--";
+        for (const w of words) {
+          if ((cur + " " + w).length > W && cur.length > ind.length + 2) { out.push(cur); cur = ind + "--"; }
+          cur += " " + w;
+        }
+        out.push(cur);
+        return out;
+      }
+      let cut = -1;
+      for (let i = W; i > ind.length + 8; i--) {
+        const ch = line.slice(i - 1, i + 1);
+        if ((ch === ", " || ch === " A" || ch === " *" || ch === " /" || ch === " +") && !inStr(line, i)) { cut = line[i - 1] === "," ? i : i - 1; break; }
+      }
+      if (cut < 0) return [line];
+      return [line.slice(0, cut).replace(/\s+$/, ""), ...fit(ind + "    " + line.slice(cut).trim())];
+    }
+    document.querySelectorAll("textarea.sql-cell").forEach((t) => { t.value = t.value.split("\n").flatMap(fit).join("\n"); });
+  })();
+</script>
+<script type="module" src="/sql/cell.js"></script>
+<script type="module" src="/analysis/first-touchdown/calculator.js"></script>
+<script is:inline>
+  // Grow each code box to fit its lines, so there's no inner scrollbar.
+  (function () {
+    const fitH = () => document.querySelectorAll(".sqlc textarea").forEach((t) => { t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; });
+    window.addEventListener("load", () => {
+      setTimeout(fitH, 300);
+      document.addEventListener("input", (e) => { if (e.target.matches(".sqlc textarea")) fitH(); });
+    });
+  })();
+</script>
+
+<style is:global>
+  /* The three things */
+  .prose ol.three, .prose ol.three li { list-style: none !important; }
+  .three { padding: 0 !important; margin: 16px 0 24px; counter-reset: t; }
+  .three li { counter-increment: t; position: relative; padding-left: 40px; margin: 10px 0; }
+  .three li::before {
+    content: counter(t); position: absolute; left: 0; top: 1px; width: 26px; height: 26px;
+    border: 1.5px solid var(--color-ink); border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; color: var(--color-ink);
+  }
+
+  /* The whole deck: a bar for each player */
+  #deck { margin: 20px 0 32px; }
+  #deck .bteam { font-size: 13px; color: var(--color-muted); margin: 14px 0 6px; }
+  #deck .bteam:first-child { margin-top: 0; }
+  #deck .brow { display: grid; grid-template-columns: 130px 1fr 44px; align-items: center; gap: 12px; margin: 5px 0; font-size: 15px; }
+  #deck .bn, #deck .bv { color: var(--color-ink); }
+  #deck .bv { text-align: right; font-variant-numeric: tabular-nums; }
+  #deck .bt { height: 18px; display: block; }
+  #deck .bt span { display: block; height: 100%; border-radius: 3px; }
+  #deck .hot { background: var(--color-press); }
+  #deck .l { background: rgb(236 236 230 / 0.85); }
+  #deck .p { background: transparent; box-shadow: inset 0 0 0 1.5px var(--color-ink); }
+  #deck .j { background: repeating-linear-gradient(45deg, transparent 0 3px, rgb(236 236 230 / 0.5) 3px 5px); box-shadow: inset 0 0 0 1px rgb(236 236 230 / 0.45); }
+  @media (max-width: 480px) { #deck .brow { grid-template-columns: 104px 1fr 36px; gap: 8px; font-size: 14px; } }
+
+  /* The probability tree for a first TD bet */
+  .ptree { margin: 8px 0 32px; }
+  .ptree svg { width: 100%; height: auto; display: block; font-family: Rubik, sans-serif; }
+  .ptree .ln path { stroke: rgb(236 236 230 / 0.55); stroke-width: 1.5; fill: none; stroke-linecap: round; }
+  .ptree .nd circle { fill: var(--color-ink); }
+  .ptree .nd text { fill: var(--color-ink); font-size: 18px; }
+  .ptree .nd text.win { fill: var(--color-answer); font-style: italic; font-weight: 500; }
+  .ptree .nd text.lose { fill: var(--color-muted); font-style: italic; }
+  .ptree .fo { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: #b8b8b2; font-size: 16px; }
+  .ptree .fo .katex { color: #b8b8b2; }
+  /* Phones: the tree keeps a readable size and scrolls sideways. */
+  @media (max-width: 640px) { .ptree { overflow-x: auto; } .ptree svg { min-width: 600px; } .worked .katex-display { font-size: .85em; margin-left: 4px; } .worked { padding-left: 14px; } }
+
+  /* A real board, two columns of odds */
+  .board { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; margin: 16px 0 24px; }
+  @media (max-width: 640px) { .board { grid-template-columns: 1fr; } }
+  .board table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; margin: 0; }
+  .board th { font-weight: 400; font-size: 12px; color: var(--color-press); text-align: right; padding: 4px 6px; border-bottom: 1px solid rgb(236 236 230 / 0.35); }
+  .board td { text-align: right; padding: 3px 6px; color: var(--color-ink-soft); }
+  .board th:first-child, .board td:first-child { text-align: left; }
+  .board td:last-child { color: var(--color-ink); }
+
+  /* The calculator */
+  #ftd-calc { --font-headline: Rubik, sans-serif; --font-mono: Rubik, sans-serif; border-top: 1px solid var(--color-rule-light) !important; border-bottom: 1px solid var(--color-rule-light) !important; }
+  #ftd-calc .games button { border-radius: 999px; padding: 4px 12px; text-transform: none; letter-spacing: 0; font-size: 13px; }
+  #ftd-calc td.big { color: var(--color-press) !important; }
+  .whole summary { cursor: pointer; color: var(--color-muted); font-size: 14px; margin: 8px 0; }
+  .whole summary:hover { color: var(--color-press); }
+</style>

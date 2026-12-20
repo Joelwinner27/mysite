@@ -22,6 +22,8 @@ const analysis = defineCollection({
     data: z.string().optional(),
     code: z.string().url().optional(),
     tools: z.array(z.string()).default([]),
+    // Reading time in minutes, for posts whose body is a component (see src/pages/analysis/[slug].astro).
+    minutes: z.number().optional(),
   }),
 });
 

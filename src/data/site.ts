@@ -16,18 +16,18 @@ export const site = {
   },
 };
 
-// What the site lists while it's being rebuilt. Everything else stays published at its own URL
-// (so old links still work) but doesn't show up in any list; add an id here to bring it back.
+// What the site builds while it is rebuilt as the chalkboard. Anything else is left out of the build and its
+// old link forwards to the home page (netlify.toml). Add an id here to bring it back.
 export const shown = {
-  analysis: ["first-touchdown", "go-for-two", "football-states", "march-madness-analysis", "mlb_park_factors_analysis"],
+  analysis: ["first-touchdown"],
   projects: ["pi-scoreboard"],
 };
 
 export const nav = [
-  { label: "Analysis", href: "/analysis/" },
-  { label: "Projects", href: "/projects/" },
-  { label: "Ratings", href: "/ratings/" },
-  { label: "Data", href: "/data/" },
+  { label: "board", href: "/" },
+  { label: "ratings", href: "/ratings/" },
+  { label: "data", href: "/data/" },
+  { label: "projects", href: "/projects/" },
 ];
 
 export const typeLabel: Record<CollectionEntry<"analysis">["data"]["type"], string> = {

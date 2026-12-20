@@ -98,3 +98,16 @@ status = 301
 from = "/resume/"
 to = "/"
 status = 302
+
+# While the site is rebuilt as the chalkboard (2026-12), only finished posts and projects are built.
+# Old links to the rest land on the home page. These only fire when no page exists at the path,
+# so a post comes back on its own as soon as it's added to `shown` in src/data/site.ts.
+[[redirects]]
+from = "/analysis/*"
+to = "/"
+status = 302
+
+[[redirects]]
+from = "/projects/*"
+to = "/"
+status = 302

@@ -2,10 +2,11 @@
 import { getCollection, render } from "astro:content";
 import Base from "../../layouts/Base.astro";
 import Icon from "../../components/Icon.astro";
-import { formatDate } from "../../data/site";
+import { formatDate, shown } from "../../data/site";
 
 export async function getStaticPaths() {
-  const projects = await getCollection("projects");
+  // Only finished projects are built; the rest forward to the home page (netlify.toml).
+  const projects = await getCollection("projects", (p) => shown.projects.includes(p.id));
   return projects.map((project) => ({ params: { slug: project.id }, props: { project } }));
 }
 
@@ -18,13 +19,13 @@ const { title, sport, summary, tools, date, live } = project.data;
     <a href="/projects/" class="kicker inline-flex items-center gap-2 text-muted transition-colors duration-300 ease-base hover:text-press">
       <Icon name="arrow-left" class="size-4" /> All projects
     </a>
-    <header class="mt-8 border-b border-ink pb-8">
-      <p class="kicker flex flex-wrap items-center gap-3 text-press">
+    <header class="mt-8 border-b border-rule-light pb-8">
+      <p class="kicker flex flex-wrap items-center gap-3 text-muted">
         {sport}
         {live && <span class="flex items-center gap-2 text-live"><span class="size-2 rounded-full bg-live" />Live</span>}
       </p>
-      <h1 class="mt-4 font-masthead text-4xl leading-tight font-extrabold tracking-tight sm:text-6xl sm:leading-none">{title}</h1>
-      <p class="mt-6 text-xl text-ink-soft italic">{summary}</p>
+      <h1 class="mt-4 text-4xl leading-tight font-semibold text-ink chalk-glow sm:text-5xl">{title}</h1>
+      <p class="mt-6 text-lg text-ink-soft">{summary}</p>
       <p class="kicker mt-6 text-muted">{formatDate(date)}</p>
       <p class="kicker mt-2 text-muted">Built with {tools.join(" · ")}</p>
     </header>

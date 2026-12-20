@@ -5,12 +5,12 @@ interface Props {
 }
 const { text = "The site is being rebuilt. More write ups, quick hits after big games and new projects are on the way." } = Astro.props;
 ---
-<div data-reveal class="double-rule flex flex-col items-start gap-3 py-8 sm:flex-row sm:items-center sm:justify-between">
+<div data-reveal class="flex rounded-[10px] border border-dashed border-rule px-6 flex-col items-start gap-3 py-8 sm:flex-row sm:items-center sm:justify-between">
   <div>
-    <p class="kicker text-press">Work in progress</p>
-    <p class="mt-2 font-masthead text-3xl font-extrabold sm:text-4xl">More coming soon<span class="coming-cursor" aria-hidden="true">_</span></p>
+    <p class="kicker text-muted">Work in progress</p>
+    <p class="mt-2 text-2xl font-semibold text-press sm:text-3xl">More coming soon<span class="coming-cursor" aria-hidden="true">_</span></p>
   </div>
-  <p class="max-w-[420px] text-lg text-ink-soft">{text}</p>
+  <p class="max-w-[420px] text-base text-ink-soft">{text}</p>
 </div>
 
 <style>
