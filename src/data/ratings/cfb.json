@@ -1,10 +1,10 @@
 {
  "league": "cfb",
  "season": 2026,
- "updated": "2026-12-22T06:03:12-0500",
- "games": 913,
+ "updated": "2026-12-23T06:05:10-0500",
+ "games": 916,
  "fbs_teams": 138,
- "hfa": 3.22,
+ "hfa": 3.21,
  "sigma": 14.84,
  "teams": [
   {
@@ -12,16 +12,16 @@
    "abbr": "UGA",
    "name": "Georgia",
    "school": "Georgia",
-   "rating": 34.3,
+   "rating": 34.2,
    "nat_rank": 1,
    "record": "12-1",
    "bye": true,
    "out": false,
    "reach": {
     "qf": 1.0,
-    "sf": 0.8506,
-    "final": 0.5938,
-    "title": 0.4175
+    "sf": 0.8519,
+    "final": 0.5929,
+    "title": 0.4154
    }
   },
   {
@@ -29,16 +29,16 @@
    "abbr": "UTAH",
    "name": "Utes",
    "school": "Utah",
-   "rating": 22.8,
+   "rating": 22.6,
    "nat_rank": 7,
    "record": "13-0",
    "bye": true,
    "out": false,
    "reach": {
     "qf": 1.0,
-    "sf": 0.4363,
-    "final": 0.1737,
-    "title": 0.0523
+    "sf": 0.4329,
+    "final": 0.1705,
+    "title": 0.0511
    }
   },
   {
@@ -46,16 +46,16 @@
    "abbr": "ND",
    "name": "Notre Dame",
    "school": "Notre Dame",
-   "rating": 29.2,
+   "rating": 29.3,
    "nat_rank": 2,
    "record": "11-1",
    "bye": true,
    "out": false,
    "reach": {
     "qf": 1.0,
-    "sf": 0.7608,
-    "final": 0.4824,
-    "title": 0.2207
+    "sf": 0.7572,
+    "final": 0.4819,
+    "title": 0.2218
    }
   },
   {
@@ -70,9 +70,9 @@
    "out": false,
    "reach": {
     "qf": 1.0,
-    "sf": 0.5444,
-    "final": 0.2062,
-    "title": 0.1093
+    "sf": 0.5457,
+    "final": 0.208,
+    "title": 0.1103
    }
   },
   {
@@ -87,9 +87,9 @@
    "out": false,
    "reach": {
     "qf": 1.0,
-    "sf": 0.4556,
-    "final": 0.1549,
-    "title": 0.0754
+    "sf": 0.4543,
+    "final": 0.155,
+    "title": 0.0753
    }
   },
   {
@@ -97,7 +97,7 @@
    "abbr": "TENN",
    "name": "Tennessee",
    "school": "Tennessee",
-   "rating": 20.9,
+   "rating": 20.8,
    "nat_rank": 10,
    "record": "10-3",
    "bye": false,
@@ -121,9 +121,9 @@
    "out": false,
    "reach": {
     "qf": 1.0,
-    "sf": 0.5637,
-    "final": 0.2582,
-    "title": 0.092
+    "sf": 0.5671,
+    "final": 0.2591,
+    "title": 0.0927
    }
   },
   {
@@ -131,16 +131,16 @@
    "abbr": "BYU",
    "name": "Cougars",
    "school": "BYU",
-   "rating": 18.8,
-   "nat_rank": 12,
+   "rating": 18.7,
+   "nat_rank": 14,
    "record": "11-2",
    "bye": false,
    "out": false,
    "reach": {
     "qf": 1.0,
-    "sf": 0.1494,
-    "final": 0.0451,
-    "title": 0.0142
+    "sf": 0.1481,
+    "final": 0.0441,
+    "title": 0.0138
    }
   },
   {
@@ -148,8 +148,8 @@
    "abbr": "IU",
    "name": "Indiana",
    "school": "Indiana",
-   "rating": 18.5,
-   "nat_rank": 14,
+   "rating": 18.7,
+   "nat_rank": 13,
    "record": "11-3",
    "bye": false,
    "out": true,
@@ -165,8 +165,8 @@
    "abbr": "TTU",
    "name": "Texas Tech",
    "school": "Texas Tech",
-   "rating": 18.1,
-   "nat_rank": 15,
+   "rating": 17.9,
+   "nat_rank": 16,
    "record": "11-3",
    "bye": false,
    "out": true,
@@ -182,16 +182,16 @@
    "abbr": "IOWA",
    "name": "Hawkeyes",
    "school": "Iowa",
-   "rating": 18.7,
-   "nat_rank": 13,
+   "rating": 18.9,
+   "nat_rank": 12,
    "record": "11-2",
    "bye": false,
    "out": false,
    "reach": {
     "qf": 1.0,
-    "sf": 0.2392,
-    "final": 0.0857,
-    "title": 0.0186
+    "sf": 0.2428,
+    "final": 0.0885,
+    "title": 0.0197
    }
   },
   {
@@ -199,7 +199,7 @@
    "abbr": "BOIS",
    "name": "Boise State",
    "school": "Boise State",
-   "rating": 6.5,
+   "rating": 6.6,
    "nat_rank": 47,
    "record": "11-3",
    "bye": false,
@@ -221,8 +221,8 @@
     "site": "BYU",
     "hi": "BYU",
     "lo": "IU",
-    "model_margin": 3.6,
-    "p": 0.595,
+    "model_margin": 3.2,
+    "p": 0.585,
     "vegas": null,
     "score": {
      "BYU": 31,
@@ -237,8 +237,8 @@
     "site": "Texas",
     "hi": "TEX",
     "lo": "BOIS",
-    "model_margin": 22.3,
-    "p": 0.934,
+    "model_margin": 22.2,
+    "p": 0.933,
     "vegas": null,
     "score": {
      "TEX": 44,
@@ -253,8 +253,8 @@
     "site": "Tennessee",
     "hi": "TENN",
     "lo": "IOWA",
-    "model_margin": 5.4,
-    "p": 0.642,
+    "model_margin": 5.1,
+    "p": 0.634,
     "vegas": null,
     "score": {
      "TENN": 24,
@@ -269,8 +269,8 @@
     "site": "Miami",
     "hi": "MIA",
     "lo": "TTU",
-    "model_margin": 10.2,
-    "p": 0.755,
+    "model_margin": 10.4,
+    "p": 0.759,
     "vegas": null,
     "score": {
      "MIA": 35,
@@ -287,8 +287,8 @@
     "site": null,
     "hi": "UGA",
     "lo": "BYU",
-    "model_margin": 15.4,
-    "p": 0.851,
+    "model_margin": 15.5,
+    "p": 0.852,
     "vegas": -17.5,
     "seed": 1,
     "team": "UGA",
@@ -297,7 +297,7 @@
      "IU"
     ],
     "fav": "UGA",
-    "fav_p": 0.851
+    "fav_p": 0.852
    },
    {
     "date": "2027-01-02T01:00Z",
@@ -307,7 +307,7 @@
     "hi": "WAKE",
     "lo": "TEX",
     "model_margin": 1.7,
-    "p": 0.544,
+    "p": 0.546,
     "vegas": 3.0,
     "seed": 4,
     "team": "WAKE",
@@ -316,7 +316,7 @@
      "BOIS"
     ],
     "fav": "WAKE",
-    "fav_p": 0.544
+    "fav_p": 0.546
    },
    {
     "date": "2027-01-01T17:00Z",
@@ -325,8 +325,8 @@
     "site": null,
     "hi": "ND",
     "lo": "IOWA",
-    "model_margin": 10.5,
-    "p": 0.761,
+    "model_margin": 10.3,
+    "p": 0.757,
     "vegas": -9.5,
     "seed": 3,
     "team": "ND",
@@ -335,7 +335,7 @@
      "IOWA"
     ],
     "fav": "ND",
-    "fav_p": 0.761
+    "fav_p": 0.757
    },
    {
     "date": "2026-12-31T00:30Z",
@@ -344,8 +344,8 @@
     "site": null,
     "hi": "UTAH",
     "lo": "MIA",
-    "model_margin": -2.4,
-    "p": 0.436,
+    "model_margin": -2.5,
+    "p": 0.433,
     "vegas": 1.5,
     "seed": 2,
     "team": "UTAH",
@@ -354,7 +354,7 @@
      "TTU"
     ],
     "fav": "MIA",
-    "fav_p": 0.564
+    "fav_p": 0.567
    }
   ],
   "semis": [
@@ -368,7 +368,7 @@
      4
     ],
     "fav": "UGA",
-    "fav_p": 0.594
+    "fav_p": 0.593
    },
    {
     "date": "2027-01-16T00:30Z",
@@ -389,7 +389,7 @@
    "bowl": "",
    "site": null,
    "fav": "UGA",
-   "fav_p": 0.417
+   "fav_p": 0.415
   }
  }
 }
