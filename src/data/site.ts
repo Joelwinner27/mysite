@@ -22,6 +22,8 @@ export const shown = {
   analysis: ["first-touchdown"],
   projects: ["pi-scoreboard"],
 };
+// Posts with a page right now: the dev server also has the ones still being restyled. Links to a post check this first.
+export const hasPage = (href: string) => [...shown.analysis, ...(import.meta.env.DEV ? ["go-for-two"] : [])].some((id) => href === `/analysis/${id}/`);
 
 export const nav = [
   { label: "board", href: "/board/" },

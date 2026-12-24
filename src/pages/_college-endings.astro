@@ -1,0 +1,60 @@
+---
+// Not a page (the underscore keeps it out of the site). The home page before the film TV: famous college endings on the
+// old engine, with the board under them. Kept to bring the endings back as a channel on the TV.
+import Base from "../layouts/Base.astro";
+import FieldAscii from "../components/FieldAscii.astro";
+import { board } from "../data/board";
+---
+<Base>
+  <h1 class="sr-only">Joel Winner: sports analytics on a chalkboard</h1>
+  <section class="top">
+    <div class="tv"><div class="tv-screen"><FieldAscii /></div></div>
+    <div id="bugslot"></div>
+  </section>
+
+  <section aria-labelledby="board-h" class="board-wrap">
+    <h2 id="board-h" class="lbl">the board · every question I've chased</h2>
+    <p class="sr-only">Click a topic to open it. Finished posts are underlined with an arrow.</p>
+    <div id="cb"><svg id="ct" role="tree" aria-label="The board"><g id="lk"></g><g id="nd"></g></svg></div>
+    <noscript><p class="lbl">The board needs JavaScript. The finished post so far: <a href="/analysis/first-touchdown/">Intuitive methodology for predicting TD scorers</a>.</p></noscript>
+  </section>
+</Base>
+
+<script is:inline define:vars={{ board }}>window.BOARD = board;</script>
+<script is:inline>document.getElementById("bugslot").appendChild(document.getElementById("field-bug"));</script>
+<script is:inline src="/board/tree.js"></script>
+
+<style is:global>
+  /* The replay plays in a TV; its screen keeps the old newsprint colors. */
+  .top { max-width: 1320px; margin: 0 auto; padding: 4px 32px 0; }
+  .tv { background: #141414; padding: 14px; border-radius: 16px; box-shadow: 0 14px 40px rgb(0 0 0 / 0.5), inset 0 0 0 2px #2c2c2c; }
+  .tv-screen { position: relative; overflow: hidden; background: #f3ebdc; border-radius: 6px; aspect-ratio: 15 / 8; max-height: 60vh; width: 100%; }
+  .tv .field-ascii { mask-image: none !important; }
+  @media (max-width: 860px) {
+    .top { padding: 4px 16px 0; }
+    .tv { padding: 8px; border-radius: 12px; }
+    .tv-screen { aspect-ratio: 16 / 9; max-height: none; }
+  }
+
+  /* The score bug, pulled out under the TV and drawn in chalk. */
+  #bugslot { margin-top: 14px; }
+  #bugslot #field-bug { width: 100% !important; background: transparent !important; border: 1px solid var(--color-rule) !important; border-radius: 6px; }
+  #bugslot #field-bug * { border-color: var(--color-rule) !important; }
+  #bugslot #field-bug .text-press { color: var(--color-answer) !important; }
+  #bugslot #field-bug select option { background: var(--color-paper); color: var(--color-ink); }
+  #bugslot #field-bug button:hover { background: var(--color-ink) !important; color: var(--color-paper) !important; }
+  #bugslot #field-bug p { color: #cfcfc8 !important; }
+
+  /* The board: a draggable chalk tree (public/board/tree.js). */
+  .board-wrap { max-width: 1320px; margin: 0 auto; }
+  .lbl { font-size: 14px; font-weight: 400; color: var(--color-muted); padding: 24px 32px 0; }
+  .lbl a { color: var(--color-ink); text-decoration: underline; }
+  #cb { position: relative; height: 480px; touch-action: none; user-select: none; }
+  #ct { width: 100%; height: 100%; display: block; font-family: Rubik, sans-serif; }
+  #ct text { text-shadow: 0 0 1px rgb(255 255 255 / 0.45); }
+  #ct g.nd { cursor: grab; }
+  #ct g.nd.link { cursor: pointer; }
+  #ct g.nd.link:hover text { fill: var(--color-press); }
+  /* Phones: vertical swipes scroll the page; taps still open topics. */
+  @media (max-width: 860px) { .lbl { padding: 20px 16px 0; } #cb { height: 420px; touch-action: pan-y; } }
+</style>

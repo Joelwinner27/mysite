@@ -2,7 +2,7 @@
 import { getCollection, render } from "astro:content";
 import Base from "../../layouts/Base.astro";
 import "katex/dist/katex.min.css";
-import { formatDate, readingTime, shown } from "../../data/site";
+import { formatDate, hasPage, readingTime } from "../../data/site";
 import { trailTo } from "../../data/board";
 import FirstTouchdown from "../../components/posts/FirstTouchdown.astro";
 
@@ -11,7 +11,7 @@ const bodies: Record<string, typeof FirstTouchdown> = { "first-touchdown": First
 
 // Only finished posts are built; the rest forward to the home page (netlify.toml).
 export async function getStaticPaths() {
-  const posts = await getCollection("analysis", (p) => shown.analysis.includes(p.id) || (import.meta.env.DEV && p.id === "go-for-two")); // (go-for-two: for the /home-next/ prototype only)
+  const posts = await getCollection("analysis", (p) => hasPage(`/analysis/${p.id}/`));
   return posts.map((post) => ({ params: { slug: post.id }, props: { post } }));
 }
 

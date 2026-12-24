@@ -1,4 +1,4 @@
-// The clips on the home page prototype (/home-next/): real plays saved in src/data/room-clips.json, so the TV
+// The clips on the home page: real plays saved in src/data/room-clips.json, so the TV
 // plays right away without loading the database.
 import saved from "../data/room-clips.json";
 import { toGame, type DbPlay, type Team } from "./film";

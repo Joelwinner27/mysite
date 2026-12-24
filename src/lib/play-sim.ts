@@ -1,4 +1,4 @@
-// The smoother engine for the TV (on /film/ and /film-compare/, not the home page).
+// The smoother engine for the TV (the home page, /film/ and /film-compare/).
 // It works a whole play out ahead of time, 60 steps a second, and hands back a recording. Players
 // have a top speed and can only speed up, slow down and turn so fast; bodies don't overlap.
 // The ball carrier follows his route to the real yard line, and everyone else moves around him.

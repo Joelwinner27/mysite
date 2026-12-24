@@ -1,5 +1,6 @@
 // The question any play asks ("4th and 1. How often do teams get it?"), and the SQL that answers it with every play
 // like it, sorted into piles. The question only names what the SQL matches on, so the answer is never about something else.
+import { hasPage } from "../data/site";
 import { blanks, nth, whereOf, type DbPlay, type Pick, type Team } from "./film";
 
 export type By = "how" | "late" | "team";
@@ -250,8 +251,9 @@ limit ${cap}`;
 }
 export const ENOUGH = 20;
 
-// A post about exactly what just happened.
-export function postFor(p: DbPlay): { text: string; href: string } | null {
+// A post about exactly what just happened, if it's finished.
+export function postFor(p: DbPlay) { const post = postAbout(p); return post && hasPage(post.href) ? post : null; }
+function postAbout(p: DbPlay): { text: string; href: string } | null {
   if (!p.touchdown || p.td_team !== p.posteam) return null;
   if (p.qtr === 4 && p.posteam_score + 6 - p.defteam_score === -8) return { text: "My post: kick it here, or go for 2?", href: "/analysis/go-for-two/" };
   if (p.posteam_score + p.defteam_score === 0) return { text: "My post: who scores the first touchdown?", href: "/analysis/first-touchdown/" };

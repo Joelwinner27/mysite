@@ -42,7 +42,7 @@ const { manual = false } = Astro.props;
     </div>
   </div>
 </div>
-<p class="sr-only">Background animation: an ASCII-art replay of the ending of a famous college football game.</p>
+<p class="sr-only">{manual ? "A TV playing real football plays, drawn in ASCII art." : "Background animation: an ASCII-art replay of the ending of a famous college football game."}</p>
 
 <style>
   .field-ascii {
