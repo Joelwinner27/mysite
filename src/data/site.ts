@@ -12,7 +12,6 @@ export const site = {
   links: {
     linkedin: "https://www.linkedin.com/in/joel-winner/",
     github: "https://github.com/Joelwinner27",
-    tableau: "https://public.tableau.com/app/profile/joel.winner",
   },
 };
 
@@ -30,6 +29,7 @@ export const nav = [
   { label: "ratings", href: "/ratings/" },
   { label: "data", href: "/data/" },
   { label: "projects", href: "/projects/" },
+  { label: "about", href: "/about/", footer: true }, // (no room up top on a phone: the footer has it there)
 ];
 
 export const typeLabel: Record<CollectionEntry<"analysis">["data"]["type"], string> = {

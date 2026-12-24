@@ -1,0 +1,52 @@
+---
+import Base from "../layouts/Base.astro";
+import { site } from "../data/site";
+
+// what's on the site, drawn like a branch of the board
+const here = [
+  { label: "the TV", href: "/", note: "real NFL plays, redrawn in ASCII. Every play asks a question, and the answer is every play like it" },
+  { label: "the board", href: "/board/", note: "every question I've chased, or plan to, sorted by sport" },
+  { label: "the data", href: "/data/", note: "every NFL play since 1999, with a box to write your own SQL" },
+  { label: "projects", href: "/projects/", note: "things I've built, like a line board that runs on an old TV" },
+];
+const find = [
+  { label: "Email", href: `mailto:${site.email}` },
+  { label: "LinkedIn", href: site.links.linkedin },
+  { label: "GitHub", href: site.links.github },
+];
+---
+<Base title="About" description="Joel Winner has a B.S. in Statistics from Ohio State and works on projects that combine statistics and sports.">
+  <article class="about">
+    <h1 class="chalk-glow">About</h1>
+    <div class="prose">
+      <p>My name is Joel Winner. I have a B.S. in Statistics from Ohio State, and I like working on projects that combine statistics and sports. This site is where they go.</p>
+
+      <h2>What's here</h2>
+      <ul class="branch">
+        {here.map((h) => <li><a href={h.href}>{h.label}</a><span>{h.note}</span></li>)}
+      </ul>
+
+      <h2>How it works</h2>
+      <p>The NFL data comes from nflverse and gets checked for updates every day. The queries run in your browser, so you can rerun the numbers in a post, change them or argue with them. The posts show the math too, and say so when there isn't enough data to know.</p>
+      <p>The code for the site is <a href="https://github.com/Joelwinner27/mysite">on GitHub</a>.</p>
+
+      <h2>Find me</h2>
+      <p class="find">{find.map((f) => <a href={f.href}>{f.label}</a>)}</p>
+    </div>
+  </article>
+</Base>
+
+<style>
+  .about { max-width: 720px; margin: 0 auto; padding: 24px 24px 32px; }
+  h1 { font-size: 36px; line-height: 1.2; font-weight: 600; color: var(--color-ink); }
+  .prose { margin-top: 28px; }
+  .prose .branch { list-style: none; padding: 0 0 0 6px; }
+  .branch li { position: relative; margin: 0; padding: 0 0 18px 34px; display: grid; grid-template-columns: 96px 1fr; gap: 16px; }
+  /* the chalk line down the side, and a twig to each one */
+  .branch li::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; border-left: 1.5px solid var(--color-muted); }
+  .branch li:last-child { padding-bottom: 0; }
+  .branch li:last-child::before { bottom: auto; height: 15px; }
+  .branch li::after { content: ""; position: absolute; left: 0; top: 15px; width: 22px; border-top: 1.5px solid var(--color-muted); }
+  .find { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+  @media (max-width: 640px) { h1 { font-size: 30px; } .branch li { grid-template-columns: 1fr; gap: 0; } }
+</style>

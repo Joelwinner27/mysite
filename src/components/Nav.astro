@@ -11,7 +11,7 @@ const current = (href: string) => path.startsWith(href); // a tab stays lit for 
       <ul class="flex items-center gap-3 text-sm sm:gap-7 sm:text-[15px]">
         {
           nav.map((item) => (
-            <li>
+            <li class:list={[item.footer && "hidden sm:block"]}>
               <a
                 href={item.href}
                 aria-current={current(item.href) ? "page" : undefined}
