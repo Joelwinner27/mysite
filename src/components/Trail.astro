@@ -1,0 +1,155 @@
+---
+// The trail under the TV: a chalk tree of the questions you've asked and their answers, with a few faint ones to ask next.
+// PlayDots says where you are ("trail:at"); clicking a question sends the TV there ("trail:go").
+// It lasts as long as the tab does. "copy the trail" makes a link that carries all of it.
+---
+<section id="trail" aria-labelledby="trail-h">
+  <h2 id="trail-h"></h2>
+  <ul id="trail-tree"></ul>
+  <p id="trail-acts" hidden><button type="button" id="trail-copy">copy the trail</button><button type="button" id="trail-erase">erase it</button></p>
+</section>
+
+<script>
+  import { answerOf, dotsSQL, fromParams, idOf, NARROW, nextFor, starters, toParams, type Ask } from "../lib/ask";
+  import { getTeams, query } from "../lib/db";
+  import { blanks, type Pick } from "../lib/film";
+
+  type Stop = { id: string; parent: string | null; ask: Ask; narrow: Pick; all?: number; answer?: string };
+  const MOST = 20, AHEAD = 3, KEEP = "trail";
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const tree = $("trail-tree"), copyB = $<HTMLButtonElement>("trail-copy");
+  let stops: Stop[] = [], cur: string | null = null;
+
+  const by = (id: string | null) => stops.find((s) => s.id === id);
+  const kids = (id: string | null) => stops.filter((s) => s.parent === id);
+
+  // ---------- drawing it ----------
+  const el = (tag: string, cls: string, text = "") => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
+  function go(ask: Ask, narrow: Pick, parent?: string) {
+    window.dispatchEvent(new CustomEvent("trail:go", { detail: { ask, narrow, parent } }));
+    const tv = $("tv");
+    if (tv.getBoundingClientRect().top < 0) tv.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+  }
+  function item(text: string, cls: string, click: () => void) {
+    const li = el("li", cls), b = el("button", "", text) as HTMLButtonElement;
+    b.type = "button"; b.addEventListener("click", click); li.append(b);
+    return li;
+  }
+  // what it's narrowed to, and anything it isn't narrowed to that the question above it is
+  const onlyOf = (s: Stop) => NARROW.filter((k) => s.narrow[k] !== (s.ask.key ? s.ask.narrow[k] : 0) || (by(s.parent) && s.narrow[k] !== fit(s.ask, by(s.parent)!.narrow)[k])).map((k) => blanks[k][s.narrow[k]][0]).join(", ");
+  // a question asked from another one covers the same plays (who's best compares teams, so it always has all of them)
+  const fit = (ask: Ask, narrow: Pick): Pick => (ask.by === "team" ? { ...narrow, team: 0 } : narrow);
+  const same = (a: Pick, b: Pick) => NARROW.every((k) => a[k] === b[k]);
+  function carry(s: Stop) {
+    for (const k of kids(s.id)) {
+      const narrow = fit(k.ask, s.narrow);
+      if (!same(narrow, k.narrow)) Object.assign(k, { narrow, all: undefined, answer: undefined });
+      carry(k);
+    }
+  }
+  const brief = (answer: string) => answer.replace(/ Loosen one.*$/, ""); // (that advice is for the blanks under the TV)
+  function branch(s: Stop): HTMLElement {
+    const li = item(s.ask.q, s.id === cur ? "stop here" : "stop", () => go(s.ask, s.narrow)), only = onlyOf(s), below = el("ul", "");
+    if (s.id === cur) li.firstElementChild!.setAttribute("aria-current", "true");
+    if (only) li.append(el("small", "", ` ${only}`));
+    if (s.answer) li.append(el("span", "ans", `⇒ ${s.answer}`));
+    below.append(...kids(s.id).map(branch));
+    if (s.id === cur) {
+      if (s.ask.post) { const p = el("li", "post"), a = el("a", "", `${s.ask.post.text} →`) as HTMLAnchorElement; a.href = s.ask.post.href; p.append(a); below.append(p); }
+      const next = nextFor(s.ask, s.all === undefined ? undefined : s.all * (s.narrow.team ? 32 : 1), !!s.narrow.time).filter((n) => !by(idOf(n))).slice(0, AHEAD);
+      below.append(...next.map((n) => item(n.q, "idea", () => go(n, fit(n, s.narrow), s.id))));
+    }
+    if (below.childElementCount) li.append(below);
+    return li;
+  }
+  function draw() {
+    const fresh = starters().filter((a) => !by(idOf(a))).slice(0, AHEAD);
+    $("trail-h").textContent = stops.length ? "your trail · where you've been, and what you could ask next" : "or start here";
+    tree.replaceChildren(...kids(null).map(branch), ...fresh.map((a) => item(a.q, "idea", () => go(a, a.narrow))));
+    $("trail-acts").hidden = !stops.length; copyB.textContent = "copy the trail";
+    try { sessionStorage.setItem(KEEP, pack()); } catch {}
+  }
+
+  // ---------- in and out of text: each stop is "its parent's place in the list|its link" ----------
+  const pack = () => stops.map((s) => `${stops.findIndex((p) => p.id === s.parent)}|${toParams(s.ask, s.narrow)}`).join("~");
+  function unpack(text: string) {
+    const ids: (string | null)[] = [];
+    for (const part of text.split("~").slice(0, MOST)) {
+      const m = part.match(/^(-?\d+)\|(.*)$/), to = m && fromParams(new URLSearchParams(m[2]));
+      if (!to) { ids.push(null); continue; }
+      const id = idOf(to.ask), parent = ids[Number(m![1])] ?? null; ids.push(id);
+      if (!by(id)) stops.push({ id, parent, ...to });
+    }
+  }
+  // answers for a trail that came from a link or a reload, one at a time (a few rows are enough to count from)
+  let filling = false;
+  async function fill() {
+    if (filling) return;
+    filling = true;
+    try {
+      const teams = await getTeams();
+      for (let s; (s = stops.find((x) => x.answer === undefined)); ) {
+        const { ask, narrow } = s, a = answerOf(ask, narrow, await query(dotsSQL(ask, narrow, 12), 12), teams);
+        if (s.narrow === narrow && s.answer === undefined) { s.answer = brief(a.answer); s.all = a.all; draw(); }
+      }
+    } catch { /* the questions still work without their answers */ }
+    filling = false;
+  }
+
+  // ---------- staying up to date ----------
+  window.addEventListener("trail:at", (e) => {
+    const { ask, narrow, all, parent, ...d } = (e as CustomEvent).detail, answer = brief(d.answer), id = idOf(ask), was = by(id);
+    if (was) { const moved = !same(was.narrow, narrow); Object.assign(was, { ask, narrow, all, answer }); if (moved) carry(was); }
+    else {
+      stops.push({ id, parent: by(parent) ? parent : null, ask, narrow, all, answer });
+      // a very long trail loses its oldest loose end
+      while (stops.length > MOST) { const i = stops.findIndex((s) => s.id !== id && !kids(s.id).length); if (i < 0) break; stops.splice(i, 1); }
+    }
+    cur = id; draw();
+    if (stops.some((s) => s.answer === undefined)) fill();
+  });
+  copyB.addEventListener("click", async () => {
+    const q = by(cur) ? toParams(by(cur)!.ask, by(cur)!.narrow) : new URLSearchParams();
+    q.set("trail", pack());
+    try { await navigator.clipboard.writeText(`${location.origin}${location.pathname}?${q}`); copyB.textContent = "copied"; } catch { copyB.textContent = "that didn't copy"; }
+  });
+  $("trail-erase").addEventListener("click", () => { stops = []; cur = null; draw(); });
+
+  const q = new URLSearchParams(location.search), sent = q.get("trail");
+  if (sent) { unpack(sent); q.delete("trail"); history.replaceState(history.state, "", `${location.pathname}${q.size ? `?${q}` : ""}`); }
+  else try { unpack(sessionStorage.getItem(KEEP) ?? ""); } catch {}
+  draw();
+  // (a link that also opens an answer fills in the rest once that one is up)
+  if (stops.length && !fromParams(q)) fill();
+</script>
+
+<style is:global>
+  #trail { max-width: 1320px; margin: 0 auto; padding: 22px 36px 0; }
+  #trail h2 { font-size: 14px; font-weight: 400; color: var(--color-muted); }
+  #trail ul { list-style: none; margin: 0; padding: 0; }
+  #trail-tree { margin-top: 6px !important; }
+  #trail li { position: relative; padding: 5px 0 0 24px; font-size: 17px; line-height: 1.45; }
+  #trail li li { padding-left: 44px; margin-left: -17px; }
+  /* the chalk: a dot for every question, and a line down to the ones that came from it */
+  #trail li::before { content: ""; position: absolute; left: 3px; top: 12px; width: 9px; height: 9px; border-radius: 50%; border: 1.6px solid var(--color-ink); background: var(--color-ink); }
+  #trail li li::before { left: 24px; }
+  #trail li.here::before { border-color: var(--color-press); background: var(--color-press); box-shadow: 0 0 0 3px rgb(242 209 107 / 0.25); }
+  #trail li.idea::before { border-color: var(--color-muted); background: none; }
+  #trail li li:not(:last-child) { background: linear-gradient(#8e8e87, #8e8e87) 0 0 / 1.6px 100% no-repeat; }
+  #trail li li::after { content: ""; position: absolute; left: 0; top: 0; width: 20px; height: 17px; border: solid #8e8e87; border-width: 0 0 1.6px 1.6px; border-bottom-left-radius: 7px; }
+  #trail button { text-align: left; cursor: pointer; color: var(--color-press); }
+  #trail .idea button { color: #a5a59e; }
+  #trail button:hover, #trail a:hover { color: var(--color-press); text-decoration: underline; text-underline-offset: 4px; }
+  #trail .here > button { font-weight: 500; }
+  #trail small { font-size: 14px; color: var(--color-muted); }
+  #trail .ans { margin-left: 12px; color: var(--color-answer); font-style: italic; }
+  #trail .post a { color: var(--color-ink); text-decoration: underline; text-underline-offset: 4px; }
+  #trail-acts { margin-top: 12px; display: flex; gap: 22px; font-size: 14px; }
+  #trail-acts[hidden] { display: none; }
+  #trail-acts button { color: var(--color-ink); border-bottom: 1px solid var(--color-rule); }
+  @media (max-width: 860px) {
+    #trail { padding: 20px 18px 0; }
+    #trail li { font-size: 16px; padding-left: 21px; }
+    #trail .ans { display: block; margin: 0; font-size: 15px; }
+  }
+</style>

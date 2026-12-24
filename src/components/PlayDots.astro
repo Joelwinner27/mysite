@@ -2,7 +2,9 @@
 // The answer side of the TV. Every play on screen asks a question (src/lib/ask.ts). Click it and the picture pulls back
 // until that play is one dot among every play like it; the dots sort into piles, and clicking one plays it.
 // Goes inside .tv-screen. The page supplies #q-ask, #q-say, #q-back, #q-post, #q-sql
-// and the #narrow blanks (team, score, time, season), which re-sort the dots.
+// the #narrow blanks (team, score, time, season), which re-sort the dots. Each answer goes to the trail (Trail.astro) as
+// "trail:at", and the trail sends questions back as "trail:go".
+// Every answer has its own address (?ask=3rd-and-1), so it can be shared and the back button works.
 ---
 <div id="dots" hidden>
   <canvas id="dots-cv" aria-hidden="true"></canvas>
@@ -11,17 +13,17 @@
 </div>
 
 <script>
-  import { askAbout, askSearch, dotsSQL, NARROW, postFor, spanOf, type Ask } from "../lib/ask";
+  import { answerOf, askAbout, askSearch, dotsSQL, fromParams, NARROW, postFor, spanOf, toParams, type Ask } from "../lib/ask";
   import { dataRoom, getTeams, query } from "../lib/db";
   import { clockOf, onBoard, playSQL, situation, toGame, type DbPlay, type Pick, type Team } from "../lib/film";
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const box = $("dots"), cv = $<HTMLCanvasElement>("dots-cv"), ctx = cv.getContext("2d")!, piles = $("piles"), tip = $("dot-tip"), film = $<HTMLCanvasElement>("field-ascii");
-  const askB = $<HTMLButtonElement>("q-ask"), say = $("q-say"), backB = $<HTMLButtonElement>("q-back"), post = $<HTMLAnchorElement>("q-post"), sqlA = $<HTMLAnchorElement>("q-sql"), narrowB = $("narrow");
+  const askB = $<HTMLButtonElement>("q-ask"), say = $("q-say"), backB = $<HTMLButtonElement>("q-back"), post = $<HTMLAnchorElement>("q-post"), sqlA = $<HTMLAnchorElement>("q-sql"), narrowB = $("narrow"), copyB = $<HTMLButtonElement>("q-copy");
   const blank = (k: string) => narrowB.querySelector<HTMLSelectElement>(`[name="${k}"]`)!;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  type Dot = { p: DbPlay; color: string; sx: number; sy: number; x: number; y: number; wait: number; born?: boolean };
+  type Dot = { p: DbPlay; color: string; sx: number; sy: number; x: number; y: number; wait: number; born?: boolean; dim?: boolean };
   type View = { ask: Ask; dots: Dot[]; counts: number[]; cur: number; r: number; answer: string; count: string; link: string; narrow: Pick; gone: Dot[]; r0: number };
   // film: something else is on. dots: the piles are up. clip: a play picked from the piles is on.
   let mode: "film" | "dots" | "clip" = "film", view: View | null = null, on: any = null, mine: any = null;
@@ -35,7 +37,12 @@
     const a = mode === "film" && on?.db ? askAbout(on.db) : null, about = on?.db && postFor(on.db);
     askB.hidden = !a; if (a) askB.textContent = a.q;
     say.className = ""; say.textContent = "";
-    if (mode !== "film" && view) { const s = document.createElement("small"); s.textContent = view.count; say.append(`${view.answer} `, s); }
+    if (mode !== "film" && view) {
+      const s = document.createElement("small"), q = document.createElement("span");
+      q.className = "asked"; q.textContent = view.ask.q; s.textContent = view.count; say.append(q, `${view.answer} `, s);
+    }
+    // the score bug belongs to a play on screen, so it leaves while the dots are up
+    $("bugslot").hidden = mode === "dots"; copyB.hidden = mode === "film"; copyB.textContent = "copy link";
     backB.hidden = mode === "film"; backB.textContent = mode === "clip" ? "◂ back to the dots" : "◂ back to film";
     narrowB.hidden = mode !== "dots"; if (view) for (const k of NARROW) blank(k).value = String(view.narrow[k]);
     sqlA.hidden = mode === "film"; if (view) sqlA.href = view.link;
@@ -81,8 +88,10 @@
     dots.forEach((d, i) => {
       const [px, py] = at(d), R = r * z * (d.born ? clamp(sorted * 2 - 1) : 1), x = fx + (px - fx) * z, y = fy + (py - fy) * z;
       if (x < -R || y < -R || x > W + R || y > H + R) return;
+      ctx.globalAlpha = d.dim && zoom < 0.5 ? 0.28 : 1;
       ctx.beginPath(); ctx.arc(x, y, d.p.fumble ? R * 0.8 : R, 0, 7);
       if (d.p.fumble) { ctx.strokeStyle = d.color; ctx.lineWidth = Math.max(0.8, R * 0.35); ctx.stroke(); } else { ctx.fillStyle = d.color; ctx.fill(); }
+      ctx.globalAlpha = 1;
       if (zoom === 0 && (i === cur || i === hover)) { ctx.beginPath(); ctx.arc(x, y, Math.max(5, r + Math.min(r * 0.9, 5)), 0, 7); ctx.strokeStyle = i === hover ? "#ECECE6" : "#F2D16B"; ctx.lineWidth = 2; ctx.stroke(); }
     });
     if (zoom > 0 && film.width) {
@@ -102,8 +111,9 @@
   }
 
   // ---------- open, pick one, come back ----------
-  // (called again with a new narrowing while the dots are up: they re-sort in place)
-  async function open(ask: Ask, narrow: Pick = ask.narrow) {
+  // (called again with a new narrowing or question while the dots are up: they re-sort in place)
+  async function open(ask: Ask, narrow: Pick = ask.narrow, visit?: "push" | "replace", parent?: string) {
+    if (visit) history[`${visit}State`]({ ask: 1 }, "", `?${toParams(ask, narrow)}`);
     const old = mode === "dots" ? view : null, from = old ? old.dots[old.cur]?.p ?? on?.db ?? null : on?.db ?? null;
     const job = ++busy, sql = dotsSQL(ask, narrow, $("tv").clientWidth < 600 ? 600 : 1500, from), span = spanOf(narrow);
     askB.disabled = sorting = true; if (old) point(-1);
@@ -112,19 +122,18 @@
       const teams = await getTeams(), rows = await query(sql, 1500), link = await dataRoom(sql);
       if (job !== busy) return;
       if (!rows.length && !old) { say.textContent = "No plays match."; return; }
-      const counts = ask.piles.map((_, i) => rows.find((r) => r.pile === i)?.n ?? 0), all = counts.reduce((a, b) => a + b, 0);
-      // pct(i): that pile's share of everything. pct(0, 1): two piles together. pct(0, 0, 1): pile 0 out of piles 0 and 1.
-      const pct = (...i: number[]) => { const [a, b] = i.length === 3 ? [counts[i[0]], counts[i[1]] + counts[i[2]]] : [i.reduce((s, j) => s + counts[j], 0), all]; const v = b ? (a / b) * 100 : 0; return `${v > 0 && v < 1 ? "under 1" : v < 100 && v > 99 ? "over 99" : Math.round(v)}%`; };
+      const byTeam = ask.by === "team", { labels, counts, all, shareOf, answer, count } = answerOf(ask, narrow, rows, teams);
+      if (byTeam) rows.sort((a, b) => Number(b.hit) - Number(a.hit)); // bright ones at the bottom of each pile
       const colors: Record<string, string> = {};
       view = {
         ask, counts, link, narrow, gone: [], r0: 3, r: 3, cur: from ? rows.findIndex((r) => r.game_id === from.game_id && r.play_id === from.play_id) : -1,
-        answer: all ? ask.say(pct) : "No plays match. Loosen one of these.", count: !all ? "" : `${all.toLocaleString("en-US")} ${all === 1 ? "play" : "plays"} ${span}${rows.length < all ? `, ${rows.length.toLocaleString("en-US")} of them drawn` : ""}.${all < 30 ? " That's a small sample." : ""}`,
-        dots: rows.map((p) => ({ p, color: (colors[p.posteam] ??= onBoard((teams[p.posteam] as Team).color)), sx: 0, sy: 0, x: 0, y: 0, wait: 0 })),
+        answer, count,
+        dots: rows.map((p) => ({ p, color: (colors[p.scorer ?? p.posteam] ??= onBoard((teams[p.scorer ?? p.posteam] as Team).color)), dim: byTeam && !p.hit, sx: 0, sy: 0, x: 0, y: 0, wait: 0 })),
       };
-      piles.replaceChildren(...ask.piles.map(([label], i) => {
+      piles.replaceChildren(...labels.map((label, i) => {
         const b = document.createElement("button"), n = document.createElement("b");
-        b.type = "button"; n.textContent = pct(i); b.append(n, ` ${label}`);
-        b.setAttribute("aria-label", `${label}: ${pct(i)}, ${counts[i]} plays. Watch one.`); b.title = "Watch one of these";
+        b.type = "button"; n.textContent = shareOf(i); b.append(n, ` ${label}`);
+        b.setAttribute("aria-label", `${label}: ${shareOf(i)}, ${counts[i]} plays. Watch one.`); b.title = "Watch one of these";
         const some = view!.dots.map((d, j) => (d.p.pile === i && !d.p.fumble ? j : -1)).filter((j) => j >= 0);
         b.disabled = !some.length;
         b.addEventListener("click", () => watch(some[Math.floor(Math.random() * some.length)]));
@@ -132,6 +141,7 @@
         return b;
       }));
       if (old) resort(old); else show(true);
+      window.dispatchEvent(new CustomEvent("trail:at", { detail: { ask, narrow, all, answer, parent } }));
     } catch (e) {
       if (job !== busy) return;
       if (old) line(); // back to the last answer
@@ -148,7 +158,7 @@
     v.gone = [...was.values()]; v.r0 = old.r;
     run(1100, (t) => paint(t), () => { v.gone = []; v.r0 = v.r; v.dots.forEach((d) => (d.born = false)); paint(1); });
   }
-  narrowB.addEventListener("change", () => { if (mode === "dots" && view) open(view.ask, Object.fromEntries(NARROW.map((k) => [k, Number(blank(k).value)]))); });
+  narrowB.addEventListener("change", () => { if (mode === "dots" && view) open(view.ask, Object.fromEntries(NARROW.map((k) => [k, Number(blank(k).value)])), "replace"); });
   function show(fresh: boolean) {
     const hadFocus = document.activeElement === askB || document.activeElement === backB;
     mode = "dots"; hover = -1; tip.hidden = true;
@@ -176,14 +186,27 @@
       run(800, (t) => paint(1, ease(t)), () => { box.hidden = true; });
     } catch (e) { if (job === busy) say.textContent = `That didn't run: ${(e as Error).message}`; }
   }
+  window.addEventListener("trail:go", (e) => { const { ask, narrow, parent } = (e as CustomEvent).detail; auto = false; open(ask, narrow, "push", parent); });
   // put the TV back to whatever was on
   function close() { busy++; cancelAnimationFrame(raf); mode = "film"; view = null; auto = false; askB.disabled = sorting = false; box.hidden = true; line(); }
 
-  askB.addEventListener("click", () => { const a = on?.db && askAbout(on.db); if (a) { auto = false; open(a); } });
+  askB.addEventListener("click", () => { const a = on?.db && askAbout(on.db); if (a) { auto = false; open(a, a.narrow, "push"); } });
   backB.addEventListener("click", () => {
     if (mode === "clip") return show(false);
-    close(); window.dispatchEvent(new Event("tv:go")); window.dispatchEvent(new CustomEvent("tv:done")); // on to the next play
+    history.pushState({}, "", location.pathname); toFilm();
   });
+  const toFilm = () => { close(); window.dispatchEvent(new Event("tv:go")); window.dispatchEvent(new CustomEvent("tv:done")); }; // on to the next play
+  copyB.addEventListener("click", async () => {
+    if (!view) return;
+    try { await navigator.clipboard.writeText(`${location.origin}${location.pathname}?${toParams(view.ask, view.narrow)}`); copyB.textContent = "copied"; } catch { copyB.textContent = "copy it from the address bar"; }
+  });
+  // a link to an answer, or the back button onto one ("room:home": the page is up, or a post just closed)
+  const fromURL = () => {
+    const to = fromParams(new URLSearchParams(location.search));
+    if (to) { auto = false; open(to.ask, to.narrow); } else if (mode !== "film") toFilm();
+  };
+  window.addEventListener("room:home", fromURL);
+  window.addEventListener("popstate", () => { if (!document.querySelector("#room.away") && !new URLSearchParams(location.search).has("post")) fromURL(); });
   window.addEventListener("dots:close", () => { search = null; close(); });
 
   window.addEventListener("tv:show", (e) => {
@@ -199,7 +222,7 @@
     const stop = () => e.stopImmediatePropagation();
     if (mode === "clip") { stop(); show(false); }
     else if (mode === "dots" || askB.disabled) stop();
-    else if (auto && search) { stop(); auto = false; open(search); }
+    else if (auto && search) { stop(); auto = false; open(search, search.narrow, "replace"); }
     else if (e instanceof CustomEvent && e.detail && document.querySelector("#q:hover, #q-acts:hover, #q-ask:focus-visible")) { stop(); window.dispatchEvent(new CustomEvent("tv:show", { detail: on })); }
   }, true);
 
@@ -211,7 +234,7 @@
     search = found > 1 ? askSearch(pick) : null; auto = !!search;
     if (asDots) asDots.hidden = !search;
   });
-  asDots?.addEventListener("click", () => { if (!search) return; if (mode !== "film") close(); auto = false; open(search); $("tv").scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" }); });
+  asDots?.addEventListener("click", () => { if (!search) return; if (mode !== "film") close(); auto = false; open(search, search.narrow, "replace"); $("tv").scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" }); });
 
   // ---------- pointing at a dot ----------
   function nearest(e: PointerEvent | MouseEvent) {
@@ -225,7 +248,7 @@
     hover = i; tip.hidden = i < 0; cv.style.cursor = i >= 0 && !view!.dots[i].p.fumble ? "pointer" : "";
     if (i >= 0) {
       const { p, x, y } = view!.dots[i];
-      tip.textContent = `${p.season} ${p.season_type === "POST" ? "playoffs" : `week ${p.week}`} · ${p.posteam} vs ${p.defteam} · ${clockOf(p)} · ${situation(p)}${p.fumble ? " · lost fumble, no film yet" : ""}`;
+      tip.textContent = `${p.season} ${p.season_type === "POST" ? "playoffs" : `week ${p.week}`} · ${p.posteam} vs ${p.defteam} · ${clockOf(p)} · ${p.down ? situation(p) : "kickoff"}${p.fumble ? `${p.down ? " · lost fumble" : ""} · no film yet` : ""}`;
       const w = tip.offsetWidth; tip.style.left = `${Math.min(W - w - 6, Math.max(6, x - w / 2))}px`; tip.style.top = `${y > 44 ? y - 36 - view!.r : y + 14}px`;
     }
     paint(1);

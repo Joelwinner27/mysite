@@ -1,0 +1,53 @@
+---
+// Every post and question, as the chalk tree (public/board/tree.js), already open down to the finished posts.
+import Base from "../layouts/Base.astro";
+import BoardList from "../components/BoardList.astro";
+import { board, type BoardNode } from "../data/board";
+
+// on the dev server the go for 2 post is linked too, until it's restyled and shown for real
+const link = (nodes: BoardNode[]): BoardNode[] => nodes.map((n) => (import.meta.env.DEV && n.n.startsWith("Down 14") ? { ...n, href: "/analysis/go-for-two/", c: undefined } : { ...n, c: n.c && link(n.c) }));
+const nodes = link(board);
+const has = (n: BoardNode): boolean => !!n.href || !!n.c?.some(has);
+const opened = (list: BoardNode[]): object[] => list.map((n) => ({ ...n, c: n.c && opened(n.c), open: n.c?.some(has) ? 1 : 0 }));
+---
+<Base title="The board" description="Every sports question I've chased, or plan to.">
+  <section class="board">
+    <h1>The board</h1>
+    <p>Every question I've chased, or plan to. Finished posts are underlined.</p>
+    <div id="cb" aria-hidden="true"><svg id="ct"><g id="lk"></g><g id="nd"></g></svg></div>
+    <div id="board-list"><BoardList nodes={nodes} /></div>
+  </section>
+</Base>
+
+<script is:inline define:vars={{ nodes: opened(nodes) }}>
+  window.BOARD = nodes;
+  // the tree measures its text, so it only starts once there's room to show it
+  const wide = matchMedia("(min-width: 861px)");
+  const start = () => { if (!wide.matches) return; wide.removeEventListener("change", start); const s = document.createElement("script"); s.src = "/board/tree.js"; document.body.append(s); };
+  wide.addEventListener("change", start); start();
+</script>
+
+<style is:global>
+  .board { max-width: 1320px; margin: 0 auto; padding: 20px 32px 0; }
+  .board h1 { font-size: 30px; font-weight: 600; color: var(--color-ink); }
+  .board > p { font-size: 16px; color: var(--color-muted); }
+  #cb { height: max(480px, calc(100dvh - 250px)); touch-action: none; user-select: none; }
+  #ct { width: 100%; height: 100%; display: block; font-family: Rubik, sans-serif; }
+  #ct text { text-shadow: 0 0 1px rgb(255 255 255 / 0.45); }
+  #ct g.nd { cursor: grab; }
+  #ct g.nd.link { cursor: pointer; }
+  #ct g.nd.link:hover text { fill: var(--color-press); }
+  @media (min-width: 861px) { #board-list { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+  @media (max-width: 860px) {
+    .board { padding: 14px 18px 40px; }
+    #cb { display: none; }
+    #board-list ul { list-style: none; margin: 0; padding: 0; }
+    #board-list li { position: relative; padding-top: 7px; font-size: 17px; line-height: 1.4; color: var(--color-ink); }
+    #board-list li ul { margin-left: 5px; padding-left: 17px; border-left: 1.6px solid #6a6a64; }
+    #board-list > ul > li { padding-top: 20px; }
+    #board-list > ul > li > span { font-size: 20px; font-weight: 600; }
+    #board-list li.q > :first-child { color: var(--color-press); }
+    #board-list li.a > span { color: var(--color-answer); font-style: italic; }
+    #board-list a { text-decoration: underline; text-underline-offset: 4px; }
+  }
+</style>

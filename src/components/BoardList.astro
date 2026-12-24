@@ -1,0 +1,14 @@
+---
+// The board as an indented list: what phones get, where the tree would shrink too small to read.
+import type { BoardNode } from "../data/board";
+interface Props { nodes: BoardNode[] }
+const { nodes } = Astro.props;
+---
+<ul>
+  {nodes.map((n) => (
+    <li class:list={{ a: n.a, q: n.n.endsWith("?") }}>
+      {n.href ? <a href={n.href}>{n.n} →</a> : <span>{n.a ? `⇒ ${n.n}` : n.n}</span>}
+      {n.c && <Astro.self nodes={n.c} />}
+    </li>
+  ))}
+</ul>

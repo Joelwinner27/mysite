@@ -119,7 +119,10 @@ const names: Record<string, string> = {
     const asked = new URLSearchParams(location.search);
     fill(keys.some((k) => asked.has(k)) ? Object.fromEntries(keys.map((k) => [k, asked.get(k) ?? ""])) : TRY.butler);
     search();
-  } else fill(TRY.fourth); // on a home page the database waits until someone asks
+  } else { // on a home page the database waits until someone asks (a link to a search opens as dots: PlayDots)
+    const asked = new URLSearchParams(location.search);
+    fill(!asked.has("ask") && keys.some((k) => asked.has(k)) ? Object.fromEntries(keys.map((k) => [k, asked.get(k) ?? ""])) : TRY.fourth);
+  }
 </script>
 
 <style is:global>

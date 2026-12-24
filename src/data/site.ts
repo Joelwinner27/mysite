@@ -24,7 +24,7 @@ export const shown = {
 };
 
 export const nav = [
-  { label: "board", href: "/" },
+  { label: "board", href: "/board/" },
   { label: "ratings", href: "/ratings/" },
   { label: "data", href: "/data/" },
   { label: "projects", href: "/projects/" },

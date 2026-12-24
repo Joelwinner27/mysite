@@ -2,8 +2,7 @@
 import { nav } from "../data/site";
 
 const path = Astro.url.pathname;
-// "board" is the home page, so it's only current there; the rest match their whole section.
-const current = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+const current = (href: string) => path.startsWith(href); // a tab stays lit for its whole section
 ---
 <header class="sticky top-0 z-40 bg-paper/85 backdrop-blur-md">
   <div class="mx-auto flex max-w-[1320px] items-baseline justify-between gap-4 px-4 py-4 sm:px-8">

@@ -6,13 +6,10 @@ import Base from "../layouts/Base.astro";
 import FieldAscii from "../components/FieldAscii.astro";
 import FilmSearch from "../components/FilmSearch.astro";
 import PlayDots from "../components/PlayDots.astro";
+import Trail from "../components/Trail.astro";
 import { NARROW } from "../lib/ask";
 import { blanks } from "../lib/film";
-import { board, type BoardNode } from "../data/board";
 if (!import.meta.env.DEV) return Astro.redirect("/");
-
-// the same board, with the go for 2 post linked so there's something to click through to
-const link = (nodes: BoardNode[]): BoardNode[] => nodes.map((n) => ({ ...n, ...(n.n.startsWith("Down 14") && { href: "/analysis/go-for-two/", c: undefined }), ...(n.c && !n.n.startsWith("Down 14") && { c: link(n.c) }) }));
 ---
 <Base>
   <div id="room">
@@ -20,12 +17,12 @@ const link = (nodes: BoardNode[]): BoardNode[] => nodes.map((n) => ({ ...n, ...(
     <div class="top">
       <div class="tv" id="tv">
         <div class="tv-screen"><FieldAscii manual /><PlayDots /></div>
-        <button type="button" id="tv-back" hidden aria-label="Back to the board"></button>
+        <button type="button" id="tv-back" hidden aria-label="Back to the TV"></button>
         <button type="button" id="tv-off" hidden aria-label="Turn the TV off">×</button>
       </div>
       <div id="slot">
         <p id="q"><button type="button" id="q-ask" hidden></button><span id="q-say" role="status"></span></p>
-        <p id="q-acts"><button type="button" id="q-back" hidden></button><a id="q-post" hidden></a><a id="q-sql" hidden>the SQL behind it</a></p>
+        <p id="q-acts"><button type="button" id="q-back" hidden></button><a id="q-post" hidden></a><a id="q-sql" hidden>the SQL</a><button type="button" id="q-copy" hidden>copy link</button></p>
         <p id="narrow" hidden>Narrow it:{NARROW.map((k) => <Fragment>{" "}<select name={k} aria-label={`Narrow by ${k}`}>{blanks[k].map(([label], i) => <option value={i}>{label}</option>)}</select></Fragment>)}</p>
         <p id="hello">I'm Joel. I chase sports questions with data, and this is where I work them out.</p>
       </div>
@@ -33,20 +30,15 @@ const link = (nodes: BoardNode[]): BoardNode[] => nodes.map((n) => ({ ...n, ...(
     </div>
 
     <div id="rest">
+      <Trail />
       <FilmSearch />
-      <section aria-labelledby="board-h" class="board-wrap">
-        <h2 id="board-h" class="lbl">the board · every question I've chased</h2>
-        <div id="cb"><svg id="ct" role="tree" aria-label="The board"><g id="lk"></g><g id="nd"></g></svg></div>
-      </section>
     </div>
 
     <div id="reading"></div>
   </div>
 </Base>
 
-<script is:inline define:vars={{ nodes: link(board) }}>window.BOARD = nodes;</script>
 <script is:inline>document.getElementById("bugslot").appendChild(document.getElementById("field-bug"));</script>
-<script is:inline src="/board/tree.js"></script>
 <script>
   import { alongside, gameOf, loop } from "../lib/room";
 
@@ -78,6 +70,7 @@ const link = (nodes: BoardNode[]): BoardNode[] => nodes.map((n) => ({ ...n, ...(
     for (const s of doc.querySelectorAll("style, link[rel=stylesheet]")) if (!el.contains(s) && !have.has(s.getAttribute("data-vite-dev-id") ?? s.getAttribute("href") ?? s.textContent)) document.head.append(document.importNode(s, true));
     // scripts that come in this way don't run until they're made fresh
     const scripts = [...el.querySelectorAll("script")].map((old) => { const s = document.createElement("script"); for (const a of old.attributes) s.setAttribute(a.name, a.value); s.textContent = old.textContent; s.async = false; old.remove(); return s; });
+    const out = el.querySelector("a.back"); if (out) out.textContent = "← back to the TV";
     const post = { title: doc.title, el, scripts };
     posts.set(href, post);
     return post;
@@ -110,11 +103,10 @@ const link = (nodes: BoardNode[]): BoardNode[] => nodes.map((n) => ({ ...n, ...(
       open = ""; at = (at + 1) % loop.length;
       room.classList.remove("away", "off"); reading.replaceChildren(); document.title = homeTitle;
       back.hidden = off.hidden = true;
-      scrollTo(0, 0); play();
+      scrollTo(0, 0); play(); window.dispatchEvent(new Event("room:home"));
     });
   }
   const mine = (href: string) => href in alongside;
-  window.addEventListener("board:open", (e) => { const href = (e as CustomEvent<string>).detail; if (mine(href)) { e.preventDefault(); enter(href); } });
   document.addEventListener("click", (e) => {
     const a = (e.target as Element).closest("a");
     if (!a || e.metaKey || e.ctrlKey || e.shiftKey || a.origin !== location.origin) return;
@@ -126,7 +118,7 @@ const link = (nodes: BoardNode[]): BoardNode[] => nodes.map((n) => ({ ...n, ...(
   addEventListener("popstate", () => { const p = new URLSearchParams(location.search).get("post"); if (p && mine(p)) enter(p, false); else if (open) leave(false); });
 
   const p = new URLSearchParams(location.search).get("post");
-  if (p && mine(p)) enter(p, false); else play();
+  if (p && mine(p)) enter(p, false); else { play(); window.dispatchEvent(new Event("room:home")); }
 </script>
 
 <style is:global>
@@ -146,10 +138,12 @@ const link = (nodes: BoardNode[]): BoardNode[] => nodes.map((n) => ({ ...n, ...(
   #q-say { color: var(--color-answer); }
   #q-say small { font-size: 15px; font-weight: 400; color: var(--color-muted); }
   #q-say.wait { color: var(--color-muted); font-size: 0.7em; font-weight: 400; margin-left: 12px; }
-  #q-acts { display: flex; flex-wrap: wrap; gap: 4px 22px; min-height: 26px; font-size: 14px; margin-top: 4px; }
+  #q-acts { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 22px; min-height: 26px; font-size: 14px; margin-top: 4px; }
   #q-acts > * { color: var(--color-ink); border-bottom: 1px solid var(--color-rule); cursor: pointer; }
   #q-acts > [hidden] { display: none; }
   #q-acts > :hover { color: var(--color-press); }
+  #q-say .asked { display: block; font-size: 17px; font-weight: 400; color: var(--color-press); }
+  #bugslot[hidden] { display: none; }
   #narrow { font-size: 16px; line-height: 1.9; color: var(--color-ink); margin-top: 6px; }
   #narrow select { appearance: none; field-sizing: content; max-width: 100%; background: transparent; color: var(--color-press); border: 0; border-bottom: 1px solid var(--color-rule); padding: 0 2px; margin-left: 6px; cursor: pointer; }
   #narrow select:hover { border-color: var(--color-press); }
@@ -160,13 +154,6 @@ const link = (nodes: BoardNode[]): BoardNode[] => nodes.map((n) => ({ ...n, ...(
   #bugslot #field-bug { width: 100% !important; background: transparent !important; border: 1px solid var(--color-rule) !important; border-radius: 6px; }
   #bugslot #field-bug .text-press { color: var(--color-answer) !important; }
   #bugslot #field-bug p { color: #cfcfc8 !important; }
-
-  .board-wrap { max-width: 1320px; margin: 0 auto; }
-  .lbl { font-size: 14px; font-weight: 400; color: var(--color-muted); padding: 40px 32px 0; }
-  #cb { position: relative; height: 480px; touch-action: none; user-select: none; }
-  #ct { width: 100%; height: 100%; display: block; font-family: Rubik, sans-serif; }
-  #ct text { text-shadow: 0 0 1px rgb(255 255 255 / 0.45); }
-  #ct g.nd { cursor: grab; }
 
   /* reading a post: the TV sits in the corner */
   .away #slot, .away #bugslot, .away #rest { display: none; }
@@ -183,8 +170,6 @@ const link = (nodes: BoardNode[]): BoardNode[] => nodes.map((n) => ({ ...n, ...(
     #slot { min-height: 178px; }
     #q { font-size: 20px; min-height: 56px; }
     #hello { font-size: 15px; }
-    .lbl { padding: 32px 16px 0; }
-    #cb { height: 420px; touch-action: pan-y; }
     .away .tv { width: 168px; right: 10px; bottom: 10px; padding: 4px; }
     #bugslot [data-bug="wpbar"] { font-size: 7px; }
   }
