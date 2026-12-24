@@ -6,6 +6,8 @@ import Base from "../layouts/Base.astro";
 import FieldAscii from "../components/FieldAscii.astro";
 import FilmSearch from "../components/FilmSearch.astro";
 import PlayDots from "../components/PlayDots.astro";
+import { NARROW } from "../lib/ask";
+import { blanks } from "../lib/film";
 import { board, type BoardNode } from "../data/board";
 if (!import.meta.env.DEV) return Astro.redirect("/");
 
@@ -24,6 +26,7 @@ const link = (nodes: BoardNode[]): BoardNode[] => nodes.map((n) => ({ ...n, ...(
       <div id="slot">
         <p id="q"><button type="button" id="q-ask" hidden></button><span id="q-say" role="status"></span></p>
         <p id="q-acts"><button type="button" id="q-back" hidden></button><a id="q-post" hidden></a><a id="q-sql" hidden>the SQL behind it</a></p>
+        <p id="narrow" hidden>Narrow it:{NARROW.map((k) => <Fragment>{" "}<select name={k} aria-label={`Narrow by ${k}`}>{blanks[k].map(([label], i) => <option value={i}>{label}</option>)}</select></Fragment>)}</p>
         <p id="hello">I'm Joel. I chase sports questions with data, and this is where I work them out.</p>
       </div>
       <div id="bugslot"></div>
@@ -147,6 +150,11 @@ const link = (nodes: BoardNode[]): BoardNode[] => nodes.map((n) => ({ ...n, ...(
   #q-acts > * { color: var(--color-ink); border-bottom: 1px solid var(--color-rule); cursor: pointer; }
   #q-acts > [hidden] { display: none; }
   #q-acts > :hover { color: var(--color-press); }
+  #narrow { font-size: 16px; line-height: 1.9; color: var(--color-ink); margin-top: 6px; }
+  #narrow select { appearance: none; field-sizing: content; max-width: 100%; background: transparent; color: var(--color-press); border: 0; border-bottom: 1px solid var(--color-rule); padding: 0 2px; margin-left: 6px; cursor: pointer; }
+  #narrow select:hover { border-color: var(--color-press); }
+  #narrow option { background: var(--color-paper); color: var(--color-ink); }
+  #narrow[hidden], #narrow:not([hidden]) + #hello { display: none; }
   #hello { font-size: 16px; color: var(--color-muted); margin-top: 10px; }
   #bugslot { margin-top: 10px; }
   #bugslot #field-bug { width: 100% !important; background: transparent !important; border: 1px solid var(--color-rule) !important; border-radius: 6px; }

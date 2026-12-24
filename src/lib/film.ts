@@ -68,7 +68,7 @@ export const blanks: Record<string, Option[]> = {
 export type Pick = Record<string, number>;
 export const REEL = 40;
 
-export const whereOf = (pick: Pick) => ["season", "team", "kind", "down", "dist", "field", "score", "time"].map((k) => blanks[k][pick[k]][1]).filter(Boolean);
+export const whereOf = (pick: Pick, keys = ["season", "team", "kind", "down", "dist", "field", "score", "time"]) => keys.map((k) => blanks[k][pick[k]][1]).filter(Boolean);
 
 // everything the TV needs to run a play
 const COLS = `p.game_id, p.play_id, p.season, p.week, p.season_type,

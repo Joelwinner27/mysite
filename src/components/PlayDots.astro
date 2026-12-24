@@ -1,7 +1,8 @@
 ---
 // The answer side of the TV. Every play on screen asks a question (src/lib/ask.ts). Click it and the picture pulls back
 // until that play is one dot among every play like it; the dots sort into piles, and clicking one plays it.
-// Goes inside .tv-screen. The page supplies #q-ask, #q-say, #q-back, #q-post and #q-sql.
+// Goes inside .tv-screen. The page supplies #q-ask, #q-say, #q-back, #q-post, #q-sql
+// and the #narrow blanks (team, score, time, season), which re-sort the dots.
 ---
 <div id="dots" hidden>
   <canvas id="dots-cv" aria-hidden="true"></canvas>
@@ -10,20 +11,21 @@
 </div>
 
 <script>
-  import { askAbout, askSearch, dotsSQL, postFor, type Ask } from "../lib/ask";
+  import { askAbout, askSearch, dotsSQL, NARROW, postFor, spanOf, type Ask } from "../lib/ask";
   import { dataRoom, getTeams, query } from "../lib/db";
-  import { clockOf, onBoard, playSQL, situation, toGame, type DbPlay, type Team } from "../lib/film";
+  import { clockOf, onBoard, playSQL, situation, toGame, type DbPlay, type Pick, type Team } from "../lib/film";
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const box = $("dots"), cv = $<HTMLCanvasElement>("dots-cv"), ctx = cv.getContext("2d")!, piles = $("piles"), tip = $("dot-tip"), film = $<HTMLCanvasElement>("field-ascii");
-  const askB = $<HTMLButtonElement>("q-ask"), say = $("q-say"), backB = $<HTMLButtonElement>("q-back"), post = $<HTMLAnchorElement>("q-post"), sqlA = $<HTMLAnchorElement>("q-sql");
+  const askB = $<HTMLButtonElement>("q-ask"), say = $("q-say"), backB = $<HTMLButtonElement>("q-back"), post = $<HTMLAnchorElement>("q-post"), sqlA = $<HTMLAnchorElement>("q-sql"), narrowB = $("narrow");
+  const blank = (k: string) => narrowB.querySelector<HTMLSelectElement>(`[name="${k}"]`)!;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  type Dot = { p: DbPlay; color: string; sx: number; sy: number; x: number; y: number; wait: number };
-  type View = { ask: Ask; dots: Dot[]; counts: number[]; cur: number; r: number; answer: string; count: string; link: string };
+  type Dot = { p: DbPlay; color: string; sx: number; sy: number; x: number; y: number; wait: number; born?: boolean };
+  type View = { ask: Ask; dots: Dot[]; counts: number[]; cur: number; r: number; answer: string; count: string; link: string; narrow: Pick; gone: Dot[]; r0: number };
   // film: something else is on. dots: the piles are up. clip: a play picked from the piles is on.
   let mode: "film" | "dots" | "clip" = "film", view: View | null = null, on: any = null, mine: any = null;
-  let search: Ask | null = null, auto = false, busy = 0, W = 0, H = 0, hover = -1, raf = 0;
+  let search: Ask | null = null, auto = false, busy = 0, W = 0, H = 0, hover = -1, raf = 0, sorting = false;
 
   const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2), clamp = (t: number) => Math.min(1, Math.max(0, t));
   const rand = (n: number) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
@@ -35,6 +37,7 @@
     say.className = ""; say.textContent = "";
     if (mode !== "film" && view) { const s = document.createElement("small"); s.textContent = view.count; say.append(`${view.answer} `, s); }
     backB.hidden = mode === "film"; backB.textContent = mode === "clip" ? "◂ back to the dots" : "◂ back to film";
+    narrowB.hidden = mode !== "dots"; if (view) for (const k of NARROW) blank(k).value = String(view.narrow[k]);
     sqlA.hidden = mode === "film"; if (view) sqlA.href = view.link;
     post.hidden = !about || mode === "dots"; if (about) { post.textContent = about.text; post.href = about.href; }
   }
@@ -47,7 +50,7 @@
     W = box.clientWidth; H = box.clientHeight;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const { dots, counts } = view, up = counts.flatMap((n, i) => (n ? [i] : [])), k = up.length, pad = W * 0.03, colW = (W - 2 * pad) / k, floor = H - (W < 600 ? 46 : 58), room = floor - 12;
-    const size = counts.map((_, i) => dots.filter((d) => d.p.pile === i).length), most = Math.max(...size);
+    const size = counts.map((_, i) => dots.filter((d) => d.p.pile === i).length), most = Math.max(1, ...size);
     let c = Math.min(W < 600 ? 26 : 48, Math.sqrt((colW * room) / most)); // a handful of plays get big dots
     const across = () => Math.max(1, Math.floor((colW * 0.86) / c));
     while (c > 1.5 && Math.ceil(most / across()) * c > room) c -= 0.1;
@@ -66,15 +69,17 @@
 
   // sorted: 0 spread out, 1 in piles. zoom: 1 all of them, up to the play filling the screen.
   function paint(sorted: number, zoom = 0, on = view!.cur) {
-    const { dots, r, cur } = view!, Z = W / (2 * r), z = Z ** zoom, me = dots[on];
+    const { dots, cur, gone, r0 } = view!, grow = gone.length || r0 !== view!.r ? ease(sorted) : 1, r = r0 + (view!.r - r0) * grow, Z = W / (2 * r), z = Z ** zoom, me = dots[on];
     const at = (d: Dot) => { const t = ease(clamp(sorted * 1.3 - d.wait)); return [d.sx + (d.x - d.sx) * t, d.sy + (d.y - d.sy) * t]; };
     const [mx, my] = me ? at(me) : [W / 2, H / 2];
     // the one point that stays put while everything grows around it, so this play's dot ends up as the whole screen
     const fx = (W / 2 - mx * Z) / (1 - Z), fy = (H / 2 - my * Z) / (1 - Z);
     ctx.fillStyle = "#1b1e1c"; ctx.fillRect(0, 0, W, H);
     const R = r * z;
+    // narrowing: the ones that no longer fit shrink away
+    if (sorted < 1) for (const d of gone) { ctx.beginPath(); ctx.arc(d.x, d.y, r0 * (1 - ease(clamp(sorted * 2.5))), 0, 7); ctx.fillStyle = d.color; ctx.fill(); }
     dots.forEach((d, i) => {
-      const [px, py] = at(d), x = fx + (px - fx) * z, y = fy + (py - fy) * z;
+      const [px, py] = at(d), R = r * z * (d.born ? clamp(sorted * 2 - 1) : 1), x = fx + (px - fx) * z, y = fy + (py - fy) * z;
       if (x < -R || y < -R || x > W + R || y > H + R) return;
       ctx.beginPath(); ctx.arc(x, y, d.p.fumble ? R * 0.8 : R, 0, 7);
       if (d.p.fumble) { ctx.strokeStyle = d.color; ctx.lineWidth = Math.max(0.8, R * 0.35); ctx.stroke(); } else { ctx.fillStyle = d.color; ctx.fill(); }
@@ -97,21 +102,23 @@
   }
 
   // ---------- open, pick one, come back ----------
-  async function open(ask: Ask) {
-    const job = ++busy, from = on?.db ?? null, sql = dotsSQL(ask, $("tv").clientWidth < 600 ? 600 : 1500, from);
-    askB.disabled = true;
-    waiting(`Looking through the film ${ask.span}. The first time takes a few seconds.`);
+  // (called again with a new narrowing while the dots are up: they re-sort in place)
+  async function open(ask: Ask, narrow: Pick = ask.narrow) {
+    const old = mode === "dots" ? view : null, from = old ? old.dots[old.cur]?.p ?? on?.db ?? null : on?.db ?? null;
+    const job = ++busy, sql = dotsSQL(ask, narrow, $("tv").clientWidth < 600 ? 600 : 1500, from), span = spanOf(narrow);
+    askB.disabled = sorting = true; if (old) point(-1);
+    waiting(old ? `Sorting the film ${span}.` : `Looking through the film ${span}. The first time takes a few seconds.`);
     try {
       const teams = await getTeams(), rows = await query(sql, 1500), link = await dataRoom(sql);
       if (job !== busy) return;
-      if (!rows.length) { say.textContent = "No plays match."; return; }
+      if (!rows.length && !old) { say.textContent = "No plays match."; return; }
       const counts = ask.piles.map((_, i) => rows.find((r) => r.pile === i)?.n ?? 0), all = counts.reduce((a, b) => a + b, 0);
       // pct(i): that pile's share of everything. pct(0, 1): two piles together. pct(0, 0, 1): pile 0 out of piles 0 and 1.
       const pct = (...i: number[]) => { const [a, b] = i.length === 3 ? [counts[i[0]], counts[i[1]] + counts[i[2]]] : [i.reduce((s, j) => s + counts[j], 0), all]; const v = b ? (a / b) * 100 : 0; return `${v > 0 && v < 1 ? "under 1" : v < 100 && v > 99 ? "over 99" : Math.round(v)}%`; };
       const colors: Record<string, string> = {};
       view = {
-        ask, counts, link, r: 3, cur: from ? rows.findIndex((r) => r.game_id === from.game_id && r.play_id === from.play_id) : -1,
-        answer: ask.say(pct), count: `${all.toLocaleString("en-US")} ${all === 1 ? "play" : "plays"} ${ask.span}${rows.length < all ? `, ${rows.length.toLocaleString("en-US")} of them drawn` : ""}.`,
+        ask, counts, link, narrow, gone: [], r0: 3, r: 3, cur: from ? rows.findIndex((r) => r.game_id === from.game_id && r.play_id === from.play_id) : -1,
+        answer: all ? ask.say(pct) : "No plays match. Loosen one of these.", count: !all ? "" : `${all.toLocaleString("en-US")} ${all === 1 ? "play" : "plays"} ${span}${rows.length < all ? `, ${rows.length.toLocaleString("en-US")} of them drawn` : ""}.${all < 30 ? " That's a small sample." : ""}`,
         dots: rows.map((p) => ({ p, color: (colors[p.posteam] ??= onBoard((teams[p.posteam] as Team).color)), sx: 0, sy: 0, x: 0, y: 0, wait: 0 })),
       };
       piles.replaceChildren(...ask.piles.map(([label], i) => {
@@ -124,19 +131,30 @@
         b.hidden = !counts[i]; // nothing in this pile
         return b;
       }));
-      show(true);
+      if (old) resort(old); else show(true);
     } catch (e) {
-      if (job === busy) waiting(`That didn't run: ${(e as Error).message}`);
+      if (job !== busy) return;
+      if (old) line(); // back to the last answer
+      waiting(`That didn't run: ${(e as Error).message}`);
     } finally {
-      if (job === busy) askB.disabled = false;
+      if (job === busy) askB.disabled = sorting = false;
     }
   }
+  const id = (d: Dot) => `${d.p.game_id} ${d.p.play_id}`;
+  function resort(old: View) {
+    const v = view!, was = new Map(old.dots.map((d) => [id(d), d]));
+    layout(); line();
+    for (const d of v.dots) { const o = was.get(id(d)); if (o) { d.sx = o.x; d.sy = o.y; was.delete(id(d)); } else { d.sx = d.x; d.sy = d.y; d.born = true; } }
+    v.gone = [...was.values()]; v.r0 = old.r;
+    run(1100, (t) => paint(t), () => { v.gone = []; v.r0 = v.r; v.dots.forEach((d) => (d.born = false)); paint(1); });
+  }
+  narrowB.addEventListener("change", () => { if (mode === "dots" && view) open(view.ask, Object.fromEntries(NARROW.map((k) => [k, Number(blank(k).value)]))); });
   function show(fresh: boolean) {
     const hadFocus = document.activeElement === askB || document.activeElement === backB;
     mode = "dots"; hover = -1; tip.hidden = true;
     window.dispatchEvent(new Event("tv:pause"));
     box.hidden = false; box.classList.remove("ready");
-    layout(); line();
+    layout(); line(); view!.r0 = view!.r;
     if (hadFocus) backB.focus({ preventScroll: true });
     const done = () => { box.classList.add("ready"); paint(1); };
     if (!fresh) return run(800, (t) => paint(1, 1 - ease(t)), done);
@@ -146,7 +164,7 @@
     });
   }
   async function watch(i: number) {
-    if (!view || mode !== "dots" || view.dots[i].p.fumble) return;
+    if (!view || mode !== "dots" || sorting || view.dots[i].p.fumble) return;
     const job = ++busy, v = view;
     try {
       const [p] = await query(playSQL(v.dots[i].p as any), 1), teams = await getTeams();
@@ -159,7 +177,7 @@
     } catch (e) { if (job === busy) say.textContent = `That didn't run: ${(e as Error).message}`; }
   }
   // put the TV back to whatever was on
-  function close() { busy++; cancelAnimationFrame(raf); mode = "film"; view = null; auto = false; askB.disabled = false; box.hidden = true; line(); }
+  function close() { busy++; cancelAnimationFrame(raf); mode = "film"; view = null; auto = false; askB.disabled = sorting = false; box.hidden = true; line(); }
 
   askB.addEventListener("click", () => { const a = on?.db && askAbout(on.db); if (a) { auto = false; open(a); } });
   backB.addEventListener("click", () => {
@@ -212,11 +230,11 @@
     }
     paint(1);
   }
-  const ready = () => mode === "dots" && box.classList.contains("ready") && !!view;
+  const ready = () => mode === "dots" && !sorting && box.classList.contains("ready") && !!view;
   cv.addEventListener("pointermove", (e) => ready() && e.pointerType !== "touch" && point(nearest(e)));
   cv.addEventListener("pointerleave", () => ready() && point(-1));
   cv.addEventListener("click", (e) => { if (!ready()) return; const i = nearest(e); if (i >= 0) { if (view!.dots[i].p.fumble) point(i); else watch(i); } });
-  new ResizeObserver(() => { if (mode === "dots" && view && box.clientWidth && (box.clientWidth !== W || box.clientHeight !== H)) { cancelAnimationFrame(raf); layout(); box.classList.add("ready"); paint(1); } }).observe(box);
+  new ResizeObserver(() => { if (mode === "dots" && view && box.clientWidth && (box.clientWidth !== W || box.clientHeight !== H)) { cancelAnimationFrame(raf); layout(); view.gone = []; view.r0 = view.r; view.dots.forEach((d) => (d.born = false)); box.classList.add("ready"); paint(1); } }).observe(box);
 </script>
 
 <style is:global>
