@@ -1,0 +1,156 @@
+---
+// The film search: "Show me [4th downs] by [any team] in [2024]". Needs a <FieldAscii manual /> on the page.
+// auto: search right away (the film page). Without it, the database loads on the first search.
+import { blanks } from "../lib/film";
+const { auto = false } = Astro.props;
+const names: Record<string, string> = {
+  kind: "Kind of play", down: "Down", dist: "Yards to go", field: "Field position", team: "Offense", score: "Score", time: "Time left", season: "Season",
+};
+---
+  <section class="film">
+    <form id="ask" data-auto={auto ? "" : undefined}>
+      <p class="ask">
+        Show me
+        {[["kind", ""], ["down", "on"], ["dist", "with"], ["field", "to go,"], ["team", "by"], ["score", ","], ["time", ","], ["season", "in"]].map(([k, before]) => (
+          <Fragment>{before === "," ? "" : before}{" "}<select name={k} aria-label={names[k]}>{blanks[k].map(([label], i) => <option value={i}>{label}</option>)}</select>{" "}</Fragment>
+        ))}
+      </p>
+      <p class="acts">
+        <button type="submit" id="roll">Roll film</button>
+        <span id="status" role="status"></span>
+      </p>
+      <p class="try">Try: <button type="button" data-try="butler">the goal line interception</button> · <button type="button" data-try="fourth">4th down with the game on the line</button> · <button type="button" data-try="bengals">Bengals deep balls</button></p>
+    </form>
+
+    <div id="reel-head" hidden>
+      <h2 id="found"></h2>
+      <p class="steps"><button type="button" id="as-dots" hidden>See them all as dots</button> <button type="button" id="prev">◂ Previous</button> <button type="button" id="next">Next ▸</button></p>
+    </div>
+    <ol id="reel"></ol>
+
+    <details id="sql-box" hidden>
+      <summary>The SQL behind it</summary>
+      <pre id="sql"></pre>
+      <a id="dr" href="/data/">Open in the Data Room</a>
+    </details>
+    <p class="fine">
+      The situation, direction, throw depth and result are real. The routes and players' movements are drawn from them, not tracked.
+      Lost fumbles and plays wiped out by a penalty are left out.
+    </p>
+  </section>
+
+<script>
+  import { dataRoom, getTeams, query } from "../lib/db";
+  import { blanks, clockOf, filmSQL, REEL, situation, tidy, toGame, type DbPlay, type Pick, type Team } from "../lib/film";
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const form = $<HTMLFormElement>("ask"), roll = $<HTMLButtonElement>("roll"), status = $("status"), note = $("tv-note"), reel = $("reel");
+  const keys = Object.keys(blanks);
+  const sel = (k: string) => form.elements.namedItem(k) as HTMLSelectElement;
+  const at = (k: string, label: string) => Math.max(0, blanks[k].findIndex(([l]) => l === label));
+
+  const TRY: Record<string, Record<string, string>> = {
+    butler: { kind: "interceptions", down: "2nd", dist: "1", field: "inside the 5", score: "down 4 to 8", time: "in the last 30 seconds", season: "2014" },
+    fourth: { kind: "plays", down: "4th", dist: "1 or 2", score: "down 4 to 8", time: "in the last 2 minutes", season: "2024" },
+    bengals: { kind: "deep passes (2006 on)", team: "the Bengals", season: "2021" },
+  };
+  const fill = (want: Record<string, string>) => keys.forEach((k) => (sel(k).value = String(want[k] ? at(k, want[k]) : 0)));
+
+  let teams: Record<string, Team> | null = null, plays: DbPlay[] = [], now = -1, ask = 0;
+
+  function show(i: number) {
+    if (!plays.length || !teams) return;
+    now = (i + plays.length) % plays.length;
+    reel.querySelectorAll("button").forEach((b, j) => (j === now ? b.setAttribute("aria-current", "true") : b.removeAttribute("aria-current")));
+    window.dispatchEvent(new CustomEvent("tv:show", { detail: toGame(plays[now], teams) }));
+  }
+
+  async function search() {
+    window.dispatchEvent(new Event("film:roll"));
+    const mine = ++ask, pick: Pick = Object.fromEntries(keys.map((k) => [k, Number(sel(k).value)])), sql = filmSQL(pick);
+    const q = new URLSearchParams();
+    keys.forEach((k) => pick[k] && q.set(k, blanks[k][pick[k]][0]));
+    if (!pick.season) q.set("season", blanks.season[0][0]);
+    const old = new URLSearchParams(location.search);
+    for (const k of ["play", "at"]) if (old.has(k)) q.set(k, old.get(k)!); // freeze frame, for screenshots
+    history.replaceState(null, "", `?${q}`);
+
+    roll.disabled = true;
+    status.textContent = /any year/.test(blanks.season[pick.season][0]) ? "Looking through every season. The first time takes a while." : "Looking through the film.";
+    try {
+      teams ??= await getTeams();
+      const t0 = performance.now(), rows = await query(sql, REEL);
+      if (mine !== ask) return;
+      const found = rows[0]?.found ?? 0;
+      status.textContent = `${((performance.now() - t0) / 1000).toFixed(1)}s`;
+      $("sql").textContent = sql;
+      $<HTMLAnchorElement>("dr").href = await dataRoom(sql);
+      $("sql-box").hidden = $("reel-head").hidden = false;
+      $("found").textContent = !found ? "No plays match. Loosen a blank and try again."
+        : `${found.toLocaleString("en-US")} ${found === 1 ? "play" : "plays"}${found > REEL ? `, the ${REEL} biggest on film` : ""}`;
+      document.querySelector<HTMLElement>(".steps")!.hidden = rows.length < 2;
+      reel.replaceChildren(...rows.map((p, i) => {
+        const li = document.createElement("li"), b = document.createElement("button");
+        b.type = "button";
+        const line = (cls: string, text: string) => { const s = document.createElement("span"); s.className = cls; s.textContent = text; b.append(s); };
+        line("when", `${p.season} ${p.season_type === "POST" ? "playoffs" : `week ${p.week}`} · ${p.away_team} vs ${p.home_team} · ${clockOf(p)} · ${situation(p)}`);
+        line("what", tidy(p.description ?? ""));
+        b.addEventListener("click", () => { show(i); document.querySelector(".tv")!.scrollIntoView({ behavior: "smooth", block: "center" }); });
+        li.append(b);
+        return li;
+      }));
+      plays = rows;
+      if (rows.length) { if (note) note.hidden = true; show(0); }
+      window.dispatchEvent(new CustomEvent("film:found", { detail: { pick, found } })); // (PlayDots listens)
+    } catch (e) {
+      if (mine === ask) status.textContent = `That didn't run: ${(e as Error).message}`;
+    } finally {
+      if (mine === ask) roll.disabled = false;
+    }
+  }
+
+  form.addEventListener("submit", (e) => { e.preventDefault(); search(); });
+  form.querySelectorAll<HTMLButtonElement>("[data-try]").forEach((b) => b.addEventListener("click", () => { fill(TRY[b.dataset.try!]); search(); }));
+  $("prev").addEventListener("click", () => show(now - 1));
+  $("next").addEventListener("click", () => show(now + 1));
+  window.addEventListener("tv:done", () => show(now + 1));
+
+  if ("auto" in form.dataset) {
+    const asked = new URLSearchParams(location.search);
+    fill(keys.some((k) => asked.has(k)) ? Object.fromEntries(keys.map((k) => [k, asked.get(k) ?? ""])) : TRY.butler);
+    search();
+  } else fill(TRY.fourth); // on a home page the database waits until someone asks
+</script>
+
+<style is:global>
+  .film { max-width: 1320px; margin: 0 auto; padding: 32px 32px 0; }
+  .ask { font-size: 22px; line-height: 2; color: var(--color-ink); }
+  .ask select { appearance: none; field-sizing: content; max-width: 100%; background: transparent; color: var(--color-press); border: 0; border-bottom: 2px solid var(--color-rule); padding: 0 4px; cursor: pointer; }
+  .ask select:hover { border-color: var(--color-press); }
+  .ask option { background: var(--color-paper); color: var(--color-ink); font-size: 16px; }
+  .acts { display: flex; align-items: center; gap: 16px; margin-top: 16px; color: var(--color-muted); font-size: 14px; }
+  #roll { background: var(--color-ink); color: #161817; font-weight: 500; border-radius: 999px; padding: 6px 20px; font-size: 15px; cursor: pointer; }
+  #roll:hover:not(:disabled) { background: var(--color-press); }
+  #roll:disabled { opacity: 0.5; cursor: wait; }
+  .try { margin-top: 16px; font-size: 14px; color: var(--color-muted); }
+  .try button, .steps button { color: var(--color-ink); border-bottom: 1px solid var(--color-rule); cursor: pointer; }
+  .try button:hover, .steps button:hover { color: var(--color-press); }
+  #reel-head:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 24px; margin-top: 40px; }
+  #found { font-size: 20px; font-weight: 600; }
+  .steps:not([hidden]) { display: flex; gap: 20px; font-size: 14px; }
+  #reel { margin-top: 12px; max-height: 420px; overflow-y: auto; scrollbar-color: #4a4d4b transparent; scrollbar-width: thin; }
+  #reel button { display: block; width: 100%; text-align: left; padding: 10px 14px; border-left: 2px solid var(--color-rule-light); cursor: pointer; }
+  #reel button:hover .what, #reel [aria-current] .what { color: var(--color-press); }
+  #reel [aria-current] { border-color: var(--color-press); }
+  #reel .when { display: block; font-size: 13px; color: var(--color-muted); }
+  #reel .what { display: block; font-size: 15px; color: var(--color-ink-soft); }
+  #sql-box { margin-top: 28px; font-size: 14px; color: var(--color-muted); }
+  #sql-box summary { cursor: pointer; }
+  #sql-box a { color: var(--color-ink); text-decoration: underline; }
+  #sql { margin: 12px 0; padding: 18px 22px; overflow-x: auto; background: var(--color-paper-light); border: 1px solid var(--color-rule-light); border-radius: 10px; font: 15px/1.65 "Courier Prime", monospace; color: #cfcfc9; }
+  .fine { margin-top: 28px; max-width: 640px; font-size: 13px; line-height: 1.6; color: var(--color-muted); }
+  @media (max-width: 860px) {
+    .film { padding-left: 16px; padding-right: 16px; }
+    .ask { font-size: 19px; }
+  }
+</style>

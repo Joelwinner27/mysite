@@ -25,8 +25,9 @@ g.addEventListener('pointerdown',e=>{e.stopPropagation();const p=pt(e);drag={n,o
 ND.appendChild(g);n.el=g;});}
 function pt(e){const m=svg.getScreenCTM().inverse(),p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(m);}
 svg.addEventListener('pointermove',e=>{if(!drag)return;if(Math.abs(e.clientX-drag.sx)+Math.abs(e.clientY-drag.sy)>4)drag.mv=true;if(!drag.mv)return;const p=pt(e);drag.n.x=p.x+drag.ox;drag.n.y=p.y+drag.oy;drag.n.vx=drag.n.vy=0;});
-svg.addEventListener('pointerup',()=>{if(!drag)return;const {n,mv}=drag;drag=null;if(!mv&&n.href){location.href=n.href;return;}if(!mv&&n.c){const sib=n.p?n.p.c:D.c;const shut=k=>{k.open=0;(k.c||[]).forEach(shut);};if(n.open)shut(n);else{sib.forEach(k=>{if(k!==n)shut(k);});n.open=1;}layout();}});
-function step(){const KT=.035,KL=.12,DMP=.8;
+svg.addEventListener('pointerup',()=>{if(!drag)return;const {n,mv}=drag;drag=null;if(!mv&&n.href){if(window.dispatchEvent(new CustomEvent("board:open",{detail:n.href,cancelable:true})))location.href=n.href;return;}if(!mv&&n.c){const sib=n.p?n.p.c:D.c;const shut=k=>{k.open=0;(k.c||[]).forEach(shut);};if(n.open)shut(n);else{sib.forEach(k=>{if(k!==n)shut(k);});n.open=1;}layout();}});
+function step(){if(!svg.getBoundingClientRect().width){requestAnimationFrame(step);return;} // hidden: wait
+const KT=.035,KL=.12,DMP=.8;
 all.forEach(n=>{n.fx=KT*(n.tx-n.x);n.fy=KT*(n.ty-n.y);});
 all.forEach(n=>{if(!n.p)return;const p=n.p,ex=(n.x-p.x)-(n.tx-p.tx),ey=(n.y-p.y)-(n.ty-p.ty);n.fx-=KL*ex;n.fy-=KL*ey;p.fx+=KL*ex*.6;p.fy+=KL*ey*.6;});
 all.forEach(n=>{if(drag&&drag.mv&&drag.n===n)return;n.vx=(n.vx+n.fx)*DMP;n.vy=(n.vy+n.fy)*DMP;n.x+=n.vx;n.y+=n.vy;});

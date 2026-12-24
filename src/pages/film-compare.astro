@@ -1,0 +1,126 @@
+---
+// PROTOTYPE, dev server only: the TV's current engine next to the smoother one (src/lib/play-sim.ts),
+// both running the same two real plays. A real build sends this page home.
+import Base from "../layouts/Base.astro";
+import FieldAscii from "../components/FieldAscii.astro";
+if (!import.meta.env.DEV) return Astro.redirect("/");
+---
+<Base title="Film engine, old and new" description="The current film engine next to a smoother one.">
+  <section class="cmp" id="cmp" data-view="both">
+    <h1>Same play, two engines</h1>
+    <form id="ctl">
+      <fieldset><legend>Play</legend>
+        <label><input type="radio" name="play" value="0" checked /> Perine's 7 yard run</label>
+        <label><input type="radio" name="play" value="1" /> Burrow deep to Chase</label>
+        <label><input type="radio" name="play" value="2" id="pick-random" /> Random play</label>
+      </fieldset>
+      <fieldset><legend>Show</legend>
+        <label><input type="radio" name="view" value="both" checked /> Side by side</label>
+        <label><input type="radio" name="view" value="old" /> Old, full size</label>
+        <label><input type="radio" name="view" value="new" /> New, full size</label>
+      </fieldset>
+      <fieldset><legend>Speed</legend>
+        <label><input type="radio" name="rate" value="1" checked /> Normal</label>
+        <label><input type="radio" name="rate" value="0.5" /> Half</label>
+      </fieldset>
+      <button type="button" id="again">Replay</button>
+      <button type="button" id="shuffle">Another random play</button>
+    </form>
+    <div class="screens">
+      <figure id="old"><figcaption>Old</figcaption><div class="tv"><div class="tv-screen"><FieldAscii manual /></div></div></figure>
+      <figure id="new"><figcaption>New</figcaption><div class="tv"><div class="tv-screen"><canvas id="tv-new" aria-hidden="true" class="absolute inset-0 h-full w-full"></canvas></div></div></figure>
+    </div>
+    <p id="say"></p>
+    <p id="who"></p>
+    <p id="credit"></p>
+  </section>
+</Base>
+
+<script>
+  import games from "../data/film-compare.json";
+  import sampleOf from "../data/film-lineups.json";
+  import { describe, personnel } from "../lib/lineups";
+  import { blanks, filmSQL, toGame, type DbPlay, type Team } from "../lib/film";
+  const cmp = document.getElementById("cmp")!, ctl = document.getElementById("ctl") as HTMLFormElement;
+  const read = (k: string) => (ctl.elements.namedItem(k) as RadioNodeList).value;
+  let waiting = new Set<string>();
+
+  // Real lineups for a sample of plays, looked up by game and play. Only the new engine uses them.
+  const lineups = sampleOf.plays as Record<string, (string | number)[]>;
+  const lineupOf = (slug: string) => (lineups[slug] ? personnel(lineups[slug]) : undefined);
+  document.getElementById("credit")!.textContent = `Lineups: ${sampleOf.credit}. Who was on the field is real; the exact spots are a guess.`;
+
+  // Random plays: the sampled runs and passes (this engine's kinds) from one season, 2021 to 2025.
+  type Game = ReturnType<typeof toGame>;
+  const pool: DbPlay[] = [];
+  let teams: Record<string, Team> = {}, random: Game | null = null, where = "";
+  const say = document.getElementById("say")!;
+  async function shuffle() {
+    (document.getElementById("pick-random") as HTMLInputElement).checked = true;
+    if (loading) return;
+    if (!pool.length) {
+      loading = true;
+      try { await fill(); } catch { say.textContent = "Couldn't load the plays. Try again."; return; } finally { loading = false; }
+    }
+    const p = pool.pop()!;
+    random = toGame(p, teams);
+    where = `${p.season} week ${p.week}, ${p.away_team} vs ${p.home_team}. `;
+    // he may have picked another play while these loaded
+    if (read("play") === "2") play();
+  }
+  let loading = false;
+  async function fill() {
+    say.textContent = "Finding plays. The first time takes a few seconds.";
+    const { engine } = await import(/* @vite-ignore */ new URL("/sql/engine.js", location.href).href), { run } = await engine();
+    const rows = async (sql: string) => { const r = await run(sql, { maxRows: 400 }); return r.rows.map((row: any[]) => Object.fromEntries(r.cols.map((c: string, i: number) => [c, row[i]]))); };
+    teams = Object.fromEntries((await rows("select team, nickname as name, color, color2 from nfl.teams")).map((t: any) => [t.team, t]));
+    const pick = Object.fromEntries(Object.keys(blanks).map((k) => [k, 0]));
+    const season = String(2021 + Math.floor(Math.random() * 5)), keys = Object.keys(lineups).filter((k) => k.startsWith(season)).map((k) => `'${k}'`).join(", ");
+    pick.season = blanks.season.findIndex(([l]) => l === season);
+    const sql = filmSQL(pick).replace(/order by[\s\S]*$/, "  and p.play_type in ('run', 'pass') and not p.sack and not p.interception\n  and p.game_id || '-' || cast(p.play_id as integer) in (" + keys + ")\norder by random() limit 300");
+    pool.push(...(await rows(sql)));
+  }
+
+  function play() {
+    const n = Number(read("play"));
+    if (n === 2 && !random) return void shuffle();
+    const g = n === 2 ? random! : games[n], view = read("view"), row = { ...g.plays[0], lineup: lineupOf(g.slug) }, rate = Number(read("rate"));
+    cmp.dataset.view = view;
+    say.textContent = `${n === 2 ? where : ""}${row.down}, ${row.clock} left. ${row.text}`;
+    document.getElementById("who")!.textContent = row.lineup ? describe(row.lineup) : "";
+    waiting = new Set(view === "both" ? ["field-ascii", "tv-new"] : [view === "old" ? "field-ascii" : "tv-new"]);
+    const mini = view === "both" && matchMedia("(min-width: 861px)").matches;
+    for (const screen of ["field-ascii", "tv-new"])
+      window.dispatchEvent(new CustomEvent("tv:show", { detail: { ...g, plays: [row], screen, mini, rate, quiet: true, engine: screen === "tv-new" ? "new" : undefined } }));
+  }
+  // start both again together once the slower one is done
+  window.addEventListener("tv:done", (e) => { waiting.delete((e as CustomEvent<string>).detail); if (!waiting.size) play(); });
+  ctl.addEventListener("change", play);
+  document.getElementById("again")!.addEventListener("click", play);
+  document.getElementById("shuffle")!.addEventListener("click", shuffle);
+  play();
+</script>
+
+<style is:global>
+  .cmp { max-width: 1320px; margin: 0 auto; padding: 12px 32px 0; }
+  .cmp h1 { font-size: 22px; font-weight: 600; }
+  .cmp #field-bug { display: none; }
+  #ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 32px; margin: 14px 0 20px; font-size: 14px; color: var(--color-ink-soft); }
+  #ctl fieldset { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  #ctl legend { float: left; margin-right: 12px; color: var(--color-muted); }
+  #ctl label { cursor: pointer; }
+  #ctl label:has(:checked) { color: var(--color-press); }
+  #ctl input { accent-color: var(--color-press); }
+  #again, #shuffle { border-bottom: 1px solid var(--color-rule); color: var(--color-ink); cursor: pointer; }
+  .screens { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .screens figcaption { font-size: 14px; color: var(--color-muted); margin-bottom: 6px; }
+  [data-view="old"] .screens, [data-view="new"] .screens { grid-template-columns: 1fr; }
+  [data-view="old"] #new, [data-view="new"] #old { display: none; }
+  .cmp .tv { background: #141414; padding: 10px; border-radius: 14px; box-shadow: 0 14px 40px rgb(0 0 0 / 0.5), inset 0 0 0 2px #2c2c2c; }
+  .cmp .tv-screen { position: relative; overflow: hidden; background: #f3ebdc; border-radius: 6px; aspect-ratio: 15 / 8; max-height: 66vh; width: 100%; }
+  .cmp .field-ascii { mask-image: none !important; }
+  #say { margin-top: 16px; font-size: 15px; color: var(--color-ink-soft); }
+  #who { margin-top: 6px; font-size: 15px; color: var(--color-ink-soft); }
+  #credit { margin-top: 6px; font-size: 13px; color: var(--color-muted); }
+  @media (max-width: 860px) { .cmp { padding: 12px 16px 0; } .screens { grid-template-columns: 1fr; } .cmp .tv-screen { aspect-ratio: 16 / 9; } }
+</style>

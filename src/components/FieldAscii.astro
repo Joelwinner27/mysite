@@ -6,13 +6,15 @@
 // The plays are real, from ESPN's play-by-play: each visit gets one game from
 // public/replays/ (built by analysis/field/build-replay.py), and the score bug can switch games.
 import games from "../data/field-games.json";
+// manual: don't pick a game. The page sends its own with a "tv:show" event (src/pages/film.astro).
+const { manual = false } = Astro.props;
 ---
-<canvas id="field-ascii" aria-hidden="true" class="field-ascii pointer-events-none absolute inset-0 h-full w-full"></canvas>
+<canvas id="field-ascii" data-manual={manual ? "" : undefined} aria-hidden="true" class="field-ascii pointer-events-none absolute inset-0 h-full w-full"></canvas>
 
 <div class="pointer-events-none absolute inset-x-0 bottom-6 z-10">
   <div class="mx-auto flex max-w-6xl justify-end px-6">
     <div id="field-bug" class="pointer-events-auto invisible w-full border border-ink bg-paper-light/95 sm:w-[500px]">
-      <div class="kicker flex items-stretch border-b border-ink text-muted">
+      <div class:list={["kicker items-stretch border-b border-ink text-muted", manual ? "hidden" : "flex"]}>
         <label class="relative flex min-w-0 flex-1 items-center">
           <span class="sr-only">Replay a game</span>
           <select id="field-pick" class="w-full min-w-0 cursor-pointer appearance-none truncate bg-transparent py-1 pr-6 pl-3 uppercase transition-colors duration-300 ease-base hover:text-ink">
@@ -51,6 +53,8 @@ import games from "../data/field-games.json";
 
 <script>
   import games from "../data/field-games.json";
+  import { lineUp, type Lineup, type Personnel } from "../lib/lineups";
+  import { canSim, sample, SIDELINE, simulate, type Kick, type Recording, type Turn } from "../lib/play-sim";
 
   // ---------- helpers ----------
   type V = [number, number];
@@ -64,6 +68,7 @@ import games from "../data/field-games.json";
   const mix = (a: C3, b: C3, k: number): C3 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
   const rgb = (c: C3, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
   const lum = (c: C3) => (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255;
+  const light = (hex: string) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return 0.299 * r + 0.587 * g + 0.114 * b > 150; };
   const ell = (g: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, fill: string) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.fillStyle = fill; g.fill(); };
 
   // Piecewise-linear track through [t, x, y] keys.
@@ -111,17 +116,25 @@ import games from "../data/field-games.json";
     score: number[]; after: number[]; td: boolean; good?: boolean; note?: string; endDrive?: boolean; final?: boolean; still?: boolean;
     punt?: number; action?: string; at?: V; to?: V; who?: string; wait?: V; defTD?: boolean; catch?: number;
     wp: number; target?: string; side?: number;
+    lineup?: Personnel; // who was really on the field (the smoother engine only)
+    kick?: { how: Kick["how"]; at?: V; to?: V; off?: boolean; oob?: boolean; wide?: number }; // how a kick ended (the smoother engine only; at and to are yard lines)
+    air?: number; shotgun?: boolean; // known for plays from the database, guessed otherwise
   };
   type Game = {
     slug: string; title: string; date: string; away: string; home: string; final: string; intro: string;
-    teams: Record<string, { jersey: string; helmet: string; stripe: string; pants: string; zone: [string, string] }>;
-    zones: [string, string][] | null; midfield: [string, string]; plays: Row[]; wpSource: string; wpFinal: number;
+    teams: Record<string, { jersey: string; helmet: string; stripe: string; pants: string; zone: [string, string]; bar?: string }>;
+    zones: [string, string][] | null; midfield: [string, string]; plays: Row[]; wpSource: string; wpFinal: number; wpNote?: string;
+    // for /film-compare/: the smoother engine, a screen drawn at a fraction of full size, no score bug
+    engine?: "new"; mini?: boolean; quiet?: boolean; rate?: number;
   };
   type Play = {
     form: Record<string, V>; dform: Record<string, V>; tracks: Record<string, Key[]>; carrier: string; release: number; catchT: number; tEnd: number;
     ball?: (t: number) => B3; chase?: V; noSnap?: boolean; cover?: number; arc?: number;
     passer?: string; pitch?: number; lat?: { t0: number; t1: number; to: string };
     turn?: { t: number; at: V; to: V; who: string; wait?: V };
+    who?: Lineup;
+    swap?: Turn; kick?: Kick; roles?: Lineup["roles"]; droles?: Lineup["droles"];
+    rec?: Recording; // the smoother engine's recording of this play
   };
 
   // Formation from the situation: under center for short yardage and some runs, two tight ends at
@@ -129,8 +142,9 @@ import games from "../data/field-games.json";
   function formation(row: Row): string {
     const h = hash(row.x, row.gain, 3), ytg = (row.toGain ?? 100) - row.x;
     if (row.kind === "kneel") return "under";
-    if (!["run", "qbrun", "pass", "inc", "sack"].includes(row.kind)) return "gun";
+    if (!["run", "qbrun", "pass", "inc", "sack"].includes(row.kind) && (row.kind !== "turnover" || row.shotgun === undefined)) return "gun";
     if (row.x >= 97) return "goal";
+    if (row.shotgun !== undefined && row.kind !== "qbrun") return !row.shotgun ? "under" : row.kind !== "run" && h < 0.4 ? "trips" : "gun";
     if (row.kind === "qbrun") return ytg <= 2 && row.gain <= 3 ? "under" : "gun";
     if (row.kind === "run") return ytg <= 2 || h < 0.4 ? "under" : "gun";
     return h < 0.4 ? "trips" : "gun";
@@ -147,9 +161,169 @@ import games from "../data/field-games.json";
     return D;
   }
 
+  // ---------- sacks, interceptions and kicks for the smoother engine ----------
+  // He drops, holds it, and goes down where he really went down (moving up or back to get there).
+  function sacked(tr: Record<string, Key[]>, F: Record<string, V>, gain: number, sd: number) {
+    const x = F.QB[0] > -3 ? -7 : -7.5, y = (Math.abs(gain - x) > 3 ? 2.4 : 0.9) * sd, t = 1.9;
+    tr.QB = [[0, ...F.QB], [0.9, x, 0], [t, x - 0.3, 0.3 * sd], [t + Math.max(0.5, Math.hypot(gain - x, y) / 5), gain, y]];
+    return { carrier: "QB", release: 99, catchT: 99, tEnd: tr.QB[3][0] };
+  }
+  // A pick: the man it was meant for runs to about where it came down. The engine finds the defender.
+  function picked(row: Row, tr: Record<string, Key[]>, F: Record<string, V>, n: string, QD: V) {
+    const at: V = [row.at![0] - row.x, clamp(row.at![1], -11.5, 17)], [x0, y0] = F[n], keys: Key[] = [[0, x0, y0]];
+    const go = (x: number, y: number) => { const [t, px, py] = keys[keys.length - 1]; keys.push([t + Math.max(0.3, Math.hypot(x - px, y - py) / 7), x, y]); };
+    if (at[0] > 8) go(at[0] * 0.55, y0);
+    go(Math.max(at[0] - 1.4, -3), at[1] - (Math.sign(at[1] - y0) || 1) * 1.2);
+    tr[n] = keys;
+    const dist = Math.hypot(at[0] - QD[0], at[1] - QD[1]), air = Math.max(0.35, dist / 19), catchT = Math.max(keys[keys.length - 1][0], 0.9 + air);
+    const swap: Turn = { at, to: [row.to![0] - row.x, clamp(row.to![1], -11.5, 17)], td: !!row.defTD, oob: / ob at /.test(row.text), quiet: /touchback/i.test(row.text) };
+    return { carrier: n, release: catchT - air, catchT, tEnd: catchT + 1, arc: clamp(dist / 6, 1.2, 6), swap };
+  }
+  function kicked(row: Row): Play {
+    const L = row.x, punt = row.kind === "punt", k = row.kick ?? { how: punt ? "downed" : row.good ? "good" : "miss" } as NonNullable<Row["kick"]>;
+    const h = hash(row.x, row.punt ?? 1, 4), blocked = k.how === "blocked", F: Record<string, V> = { ...(punt ? PUNT : KICK) }, tr: Record<string, Key[]> = {};
+    const D: Record<string, V> = {
+      DE1: [1.4, punt ? -9.2 : -6.6], DT1: [1.4, -2.2], DT2: [1.4, 2.2], DE2: [1.4, 6.6], LB1: [1.4, -4.4], LB2: [1.4, 0], LB3: [1.4, 4.4],
+      CB1: [1.2, punt ? -12 : -11.2], CB2: [1.2, punt ? 16 : 11.2], SS: [punt ? 9 : 5.5, 3], FS: [punt ? 38 : 5.5, punt ? 2 : -3],
+    };
+    const rel = (v: V): V => [v[0] - L, v[1]], side = h < 0.5 ? -1 : 1, foot: V = punt ? [-12.4, 0.4] : [-7, 0], R = punt ? (blocked ? 2.1 : 1.6) : 1.25;
+    // where it comes down, and how long it's up there
+    const y = -7 + 15 * hash(row.x, row.punt ?? 1, 8), at: V = k.at ? [k.at[0] - L, blocked ? 2 * side : punt ? y : k.at[1]] : blocked ? [foot[0] / 2, 4 * side] : [Math.min((row.punt ?? 40), 104 - L), y];
+    let spot: V = at, air = 0, peak = 9, tEnd = 0, ball: (t: number) => B3, swap: Turn | undefined;
+    // it comes down at `land`, then rolls on to `rest`
+    const fly = (land: V, rest: V, roll: number) => (t: number): B3 => t < R + air ? flight(foot, land, R, R + air, peak, t)
+      : [lerp(land[0], rest[0], 1 - (1 - clamp((t - R - air) / roll)) ** 2), lerp(land[1], rest[1], 1 - (1 - clamp((t - R - air) / roll)) ** 2), 1.3 * Math.abs(Math.sin((t - R - air) * 7)) * Math.exp(-3 * (t - R - air))];
+    if (blocked) {
+      // off a hand just in front of the kicker (or at the line), and up in the air
+      const hit: V = punt ? [foot[0] + 1.4, 0.6] : [0.4, 0.8 * side], th = R + (punt ? 0.1 : 0.3);
+      air = 1.15; tEnd = R + 2;
+      ball = (t) => t < th ? flight(foot, hit, R, th, 1, t) : t < R + air ? flight(hit, at, th, R + air, 1.8, t) : [at[0], at[1], 0.5 * Math.abs(Math.sin((t - R - air) * 8)) * Math.exp(-4 * (t - R - air))];
+    } else if (punt) {
+      if (k.how === "oob") spot = [at[0], side < 0 ? SIDELINE.top - 1.6 : SIDELINE.bottom + 1.6];
+      if (k.how === "touchback") spot = [104 - L, y];
+      const rolls = k.how === "downed" ? 6 : k.how === "touchback" ? 5 : 0, land: V = [spot[0] - rolls, spot[1] * (rolls ? 0.9 : 1)];
+      const dist = Math.hypot(land[0] - foot[0], land[1]);
+      air = clamp(3.4 + (dist - 45) * 0.05, 2.4, 4.4);
+      // a short return means the coverage was right there, so give it time to get down the field
+      if (k.how === "return" && k.to && !row.defTD) air = clamp((dist - 14 - Math.max(0, k.at![0] - k.to[0])) / 8, air, 5.4); peak = clamp(dist / 5.5, 4, 10);
+      tEnd = R + air + (rolls ? 1.2 : 0.7);
+      ball = fly(land, spot, rolls ? 1.1 : 0.4);
+      D.FS = k.how === "return" || k.how === "fair" ? [Math.min(at[0] + 2, 107 - L), at[1] * 0.6] : [Math.min(at[0] - (rolls ? 3 : 0), 91 - L), 1];
+    } else {
+      // through the posts, wide of one, or short
+      const short = k.how === "return";
+      spot = short ? at : [111 - L, k.how === "good" ? 1.6 * (h - 0.5) : 5 * (k.wide ?? side)];
+      const dist = Math.hypot(spot[0] - foot[0], spot[1]);
+      air = clamp(dist / 24, 1.1, 2.5); peak = clamp(dist / 6, 4, 9); tEnd = R + air + 0.5;
+      ball = fly(spot, [spot[0] + (short ? 0 : 2), spot[1]], 0.6);
+      if (short) D.FS = [Math.min(at[0], 108 - L), at[1]];
+    }
+    if (k.at && k.how !== "oob" && k.how !== "downed" && k.how !== "touchback") {
+      const td = !!(row.defTD || row.td), to: V = k.to ? rel(k.to) : at;
+      swap = { at, to: [to[0], at[1] * 0.7], td, off: k.off, oob: k.oob, quiet: k.how === "fair", who: blocked ? undefined : "FS" };
+    }
+    if (punt) tr.QB = [[0, ...F.QB], [0.8, ...F.QB], [R, foot[0] - 0.5, 0], [R + 1.6, foot[0] + 2, 0]];
+    else { tr.QB = [[0, ...F.QB]]; tr.RB = [[0, ...F.RB], [0.45, ...F.RB], [R, foot[0] - 0.4, -0.6], [R + 0.5, foot[0] + 1.2, 0.5]]; }
+    // punt teams are linebackers, tight ends and backs, not the usual line
+    const roles: Lineup["roles"] = punt ? { C: "line", LG: "backer", RG: "backer", LT: "backer", RT: "backer", TE: "tight", S: "backer", RB: "backer", X: "corner", Z: "corner" } : { TE: "tight", X: "line", Z: "line", S: "tight" };
+    const droles: Lineup["droles"] = punt ? { DE1: "backer", DE2: "backer", DT2: "backer", FS: "wide" } : {};
+    const kick: Kick = { type: punt ? "punt" : "fg", how: k.how, spot };
+    return { form: F, dform: D, tracks: tr, carrier: "QB", release: R, catchT: swap ? R + air : 99, tEnd, ball, kick, swap, roles, droles };
+  }
+
+  // The same kinds of routes for a real lineup, where any of the five skill players can be split out,
+  // on the end of the line or in the backfield.
+  function realPlay(row: Row, lu: Lineup): Play {
+    const F = lu.form, { spot, roles } = lu, L = row.x, room = 100 - L, sd = row.side ?? 1, gain = row.gain + (row.td ? 3 : 0);
+    const center = F.QB[0] > -3, gun = F.QB[0] < -4.5, skill = ["RB", "TE", "X", "Z", "S"], tr: Record<string, Key[]> = {};
+    const play = { form: F, dform: lu.dform, tracks: tr, who: lu };
+    const pick = (n: number) => hash(row.x, row.gain, n);
+    const runTo = (keys: Key[], x: number, y: number, speed: number) => { const [t, px, py] = keys[keys.length - 1]; keys.push([t + Math.max(0.3, Math.hypot(x - px, y - py) / speed), x, y]); return keys; };
+    const path = (n: string, pts: V[], speed: number) => { const k: Key[] = [[0, ...F[n]]]; for (const [x, y] of pts) runTo(k, x, clamp(y, -12.2, 18.5), speed); return k; };
+    const from = (n: string, ...rest: Key[]): Key[] => [[0, ...F[n]], ...rest];
+    const end = (keys: Key[]) => keys[keys.length - 1][0];
+    // his place among the men split out on his side: 0 is the outside man
+    const rank = (n: string) => skill.filter((o) => spot[o] === "wide" && F[o][1] * F[n][1] > 0 && Math.abs(F[o][1]) > Math.abs(F[n][1])).length;
+
+    if (row.kind === "run" || row.kind === "qbrun") {
+      const big = gain >= 10, hy = (big ? 4 : 1.8) * sd, f = clamp(gain / 4, -0.5, 1), keeps = row.kind === "qbrun";
+      for (const n of LINE) tr[n] = from(n, [0.8, F[n][0] + 0.8, F[n][1] + 0.6 * sd], [1.6, F[n][0] + 1.3, F[n][1] + 0.9 * sd]);
+      for (const n of skill) {
+        const [x, y] = F[n];
+        tr[n] = spot[n] === "wide" ? from(n, [1.6, 3, y * 0.95]) : spot[n] === "tight" ? from(n, [0.7, x + 1.2, y + 0.4 * sd])
+          : keeps ? from(n, [0.8, -3, -3 * sd]) : from(n, [0.6, -0.8, hy + 0.8 * sd], [1.3, 1.8, hy + 1.2 * sd]); // a lead block through the hole
+      }
+      if (keeps && center && gain <= 3) {
+        tr.QB = runTo(from("QB", [0.35, -1, 0]), gain, 0.3 * sd, 3.5); // a sneak
+        return { ...play, carrier: "QB", release: 99, catchT: 99, tEnd: end(tr.QB), cover: 0.6 };
+      }
+      if (keeps) {
+        const late = center ? 0.5 : 0;
+        tr.QB = runTo(from("QB", [0.6 + late, -6, 0.4 * sd], [1.2 + late, -2.5, 1.6 * sd]), gain, 2 * sd, 6.5);
+        return { ...play, carrier: "QB", release: 99, catchT: 99, tEnd: end(tr.QB), cover: 1.0 };
+      }
+      if (gun) {
+        tr.QB = from("QB", [0.5, -5, -0.5 * sd], [1.4, -6.5, -2 * sd]);
+        tr.RB = from("RB", [0.5, -4.6, -0.6 * sd], [1.0, -1.5, 0.3 * sd], [1.4, 1.2 * f, hy]);
+      } else {
+        tr.QB = center ? from("QB", [0.45, -2.6, 0.5 * sd], [1.2, -4.5, -1.8 * sd]) : from("QB", [0.5, -4.4, -0.8 * sd], [1.4, -5.5, -2.4 * sd]);
+        tr.RB = from("RB", [0.55, -3.8, 0.7 * sd], [1.05, -1, hy * 0.8], [1.45, 1.2 * f, hy]);
+      }
+      if (big) runTo(tr.RB, 4, hy * 1.5, 7);
+      runTo(tr.RB, gain, big ? hy * 1.8 : hy, big ? 7.5 : 6);
+      return { ...play, carrier: "RB", release: 0.5, catchT: 0.5, tEnd: end(tr.RB) };
+    }
+
+    // a pass: the target is a man of the right position on the ball's side, inside for short throws
+    const inc = row.kind === "inc", g = inc ? Math.min(room + 6, row.air ?? [6, 12, 21][Math.floor(pick(5) * 3)]) : row.kind === "turnover" ? row.at![0] - L : gain, deep = (row.air ?? g) >= 12;
+    const want = row.target === "RB" ? ["back", "full"] : row.target === "TE" ? ["tight"] : ["wide"];
+    const score = (n: string) => (want.includes(roles[n]) ? 0 : 100) + (roles[n] === "line" ? 900 : 0) + (F[n][1] * sd >= 0 ? 0 : 10) + (spot[n] === "wide" ? (deep ? rank(n) : -rank(n)) : 0);
+    const n = [...skill].sort((a, b) => score(a) - score(b))[0], at0 = F[n], how = spot[n];
+    for (const m of LINE) tr[m] = from(m, [0.8, F[m][0] - 1.1, F[m][1]]);
+    const QD: V = center ? [-7, 0] : [-7.5, 0];
+    tr.QB = from("QB", [0.9, ...QD], [3, QD[0], 0.5]);
+    skill.forEach((m, i) => {
+      const [x, y] = F[m], out = Math.sign(y) || sd, h = pick(40 + i), k = rank(m), far = (v: number) => Math.min(v, room + 6);
+      if (roles[m] === "line") tr[m] = from(m, [0.8, x - 1.1, y]);
+      else if (spot[m] === "back") tr[m] = roles[m] === "back" && h < 0.45 ? path(m, [[-3, y + 4 * out], [1, y + 7 * out]], 6) : path(m, [[Math.min(x + 1, -3.4), y * 0.6 || 1.6 * sd]], 4); // leaks out or stays in to block
+      else if (spot[m] === "tight") tr[m] = h < 0.3 ? from(m, [0.8, x - 0.8, y]) : h < 0.65 ? path(m, [[far(5), y], [far(5), y + 3 * out]], 6.3) : path(m, [[far(12), y * 0.9]], 6.6); // blocks, flat or seam
+      else if (k === 0) tr[m] = h < 0.4 ? path(m, [[far(18), y * 0.95]], 6.8) : h < 0.7 ? path(m, [[far(12), y], [far(11), y - 1.5 * out]], 6.6) : path(m, [[far(10), y], [far(17), y - 6 * out]], 6.7); // go, curl or post
+      else tr[m] = h < 0.35 ? path(m, [[far(14), y * 0.85]], 6.6) : h < 0.7 ? path(m, [[far(3), y], [far(5), y - 9 * out]], 6.3) : path(m, [[far(7), y], [far(7), y + 2.5 * out]], 6.4); // seam, cross or out
+    });
+    if (row.kind === "sack") return { ...play, ...sacked(tr, F, gain, sd) };
+    if (row.kind === "turnover") return { ...play, ...picked(row, tr, F, n, QD) };
+    let d = how === "back" ? (g >= 15 ? Math.min(g - 5, 20) : -1.5) : how === "tight" ? (g <= 7 ? Math.max(3, g - 1) : Math.min(g - 2, 22))
+      : g <= 2 ? 0 : g <= 6 ? Math.max(3, g - 1) : g <= 12 ? g - 1 : g <= 19 ? g - 3 : Math.min(g - 4, 28);
+    if (row.air !== undefined) d = clamp(row.air, how === "back" ? -3 : -1.5, 45);
+    d = Math.min(d, room + 8);
+    const y0 = at0[1], out = how === "back" ? sd : Math.sign(y0) || sd, ins = -out, h = pick(11);
+    const route: V[] = how === "back" ? (d >= 12 ? [[-3, out * 7], [2, out * 11], [d, out * 11.5]] : d >= 3 ? [[-1, out * 4.5], [d, out * 6.5]] : [[-3, out * 5], [d, out * 8.5]])
+      : how === "tight" ? (d < 2 ? [[1, y0 + out], [d, y0 + out * 4]] : d >= 9 ? [[3, y0], [d, y0 + ins * 1.5]] : [[d, y0], [d - 0.5, y0 + out * 1.5]])
+      : d <= 1 ? [[-1.5, y0 + out * 0.5], [Math.max(d, -1.5), y0 + ins * 1.5]] : d <= 6 ? (h < 0.5 ? [[1.5, y0], [d, y0 + ins * 4]] : [[d + 1, y0], [d, y0 - out * 0.3]])
+      : d <= 12 ? (h < 0.6 ? [[d, y0], [d - 0.5, y0 + out * 3]] : [[d + 1.5, y0], [d, y0 + ins]]) : d <= 19 ? [[d, y0], [d + 0.5, y0 + ins * 7]]
+      : h < 0.5 ? [[10, y0], [d, y0 + ins * Math.min(9, (d - 10) * 0.8)]] : [[d, y0 + ins]];
+    tr[n] = path(n, route, 7.2);
+    const last = tr[n][tr[n].length - 1], at: V = [last[1], last[2]], dist = Math.hypot(at[0] - QD[0], at[1] - QD[1]), air = Math.max(0.35, dist / 19);
+    const catchT = Math.max(last[0], 0.5 + air), release = catchT - air, arc = clamp(dist / 6, 1.2, 6);
+    if (catchT > last[0]) tr[n].push([catchT, ...at]);
+    if (!inc) {
+      runTo(tr[n], gain, at[1] * 0.8, 7);
+      return { ...play, carrier: n, release, catchT, tEnd: end(tr[n]), arc };
+    }
+    const aim: V = [at[0] + 1, at[1]];
+    tr[n].push([catchT + 0.7, at[0] + 2, at[1]]);
+    return {
+      ...play, carrier: n, release, catchT, tEnd: catchT + 0.8, arc,
+      ball: (t) => t < catchT ? flight(QD, aim, release, catchT, arc, t) : [lerp(aim[0], aim[0] + 2.5, smooth(catchT, catchT + 0.4, t)), aim[1] + 0.4, 0],
+    };
+  }
+
   // Turn one ESPN play into routes. Positions are relative to the line of scrimmage; `L` is the
   // line's yard line, so kicks and returns know where the goal lines are.
-  function makePlay(row: Row): Play {
+  function makePlay(row: Row, real = false): Play {
+    const lu = real && row.lineup ? lineUp(row.lineup, { x: row.x, side: row.side ?? 1, kind: row.kind, target: row.target, pick: (n) => hash(row.x + row.wp * 97, row.gain, n) }) : undefined;
+    if (real && (row.kind === "fg" || row.kind === "punt")) return kicked(row);
+    if (lu && row.kind !== "kneel") return realPlay(row, lu);
     const L = row.x, gain = row.gain + (row.td ? 3 : 0), room = 100 - L, sd = row.side ?? 1;
     const form = formation(row), F: Record<string, V> = { ...FORMS[form] }, center = F.QB[0] > -3;
     if (form === "gun" && row.kind === "run") F.RB = [-5.4, -2.6 * sd]; // the back lines up away from the run
@@ -246,6 +420,7 @@ import games from "../data/field-games.json";
         return { form: F, dform, tracks: tr, carrier: "QB", release: 99, catchT: 99, tEnd: 1.3, chase: [-1, 0] };
       }
       case "sack": {
+        if (real) { decoys(); return { form: F, dform, tracks: tr, ...sacked(tr, F, gain, sd) }; }
         tr.QB = [[0, ...F.QB], [0.9, ...QD], [1.5, QD[0] - 0.3, 0.6], [2.1, gain, 0.6]];
         decoys();
         return { form: F, dform, tracks: tr, carrier: "QB", release: 99, catchT: 99, tEnd: 2.1 };
@@ -254,11 +429,12 @@ import games from "../data/field-games.json";
       case "inc": {
         // the route matches the catch: screens and swings behind the line, hitches and outs short,
         // digs over the middle, posts and go routes deep. Incompletions get a depth at random.
-        const inc = row.kind === "inc", g = inc ? Math.min(room + 6, [6, 12, 21][Math.floor(hash(row.x, row.gain, 5) * 3)]) : gain;
-        const n = receiver(g >= 12);
+        const inc = row.kind === "inc", g = inc ? Math.min(room + 6, row.air ?? [6, 12, 21][Math.floor(hash(row.x, row.gain, 5) * 3)]) : gain;
+        const n = receiver((row.air ?? g) >= 12);
         let d = n === "RB" ? (g >= 15 ? Math.min(g - 5, 20) : -1.5)
           : n === "TE" || (n === "S" && form === "goal") ? (g <= 7 ? Math.max(3, g - 1) : Math.min(g - 2, 22))
           : g <= 2 ? 0 : g <= 6 ? Math.max(3, g - 1) : g <= 12 ? g - 1 : g <= 19 ? g - 3 : Math.min(g - 4, 28);
+        if (row.air !== undefined) d = clamp(row.air, -1.5, 45);
         d = Math.min(d, room + 8);
         tr.QB = drop();
         decoys(n);
@@ -320,6 +496,12 @@ import games from "../data/field-games.json";
       case "turnover": {
         // the ball changes hands at `at` and a defender returns it to `to`
         const at = rel(row.at!), to = rel(row.to!), who = row.who!;
+        if (real) {
+          const n = receiver(at[0] >= 12);
+          tr.QB = drop(); decoys(n);
+          if (n === "S" && F.S[0] < -3) tr.S = from("S");
+          return { form: F, dform, tracks: tr, ...picked(row, tr, F, n, QD) };
+        }
         let t = 2.0, form = OFF, ball: Play["ball"];
         if (row.action === "pass") {
           tr.QB = drop();
@@ -361,6 +543,7 @@ import games from "../data/field-games.json";
   // ---------- picking a game ----------
   // A visit gets one at random; ?game=<slug> asks for one (that's what "Copy link" shares).
   const cv = document.getElementById("field-ascii") as HTMLCanvasElement;
+  const mainCv = cv;
   const picker = document.getElementById("field-pick") as HTMLSelectElement | null;
   let current = "", stop = () => {};
   async function load(slug: string, q = new URLSearchParams()) {
@@ -390,7 +573,8 @@ import games from "../data/field-games.json";
   });
 
   // Returns a function that stops this game's animation, for switching to another.
-  function run(game: Game, q: URLSearchParams): () => void {
+  function run(game: Game, q: URLSearchParams, cv: HTMLCanvasElement = mainCv): () => void {
+    const NEW = game.engine === "new";
     const ctx = cv.getContext("2d")!;
 
     // ---------- the replay script ----------
@@ -402,11 +586,17 @@ import games from "../data/field-games.json";
     {
       let t = 0;
       for (const row of rows) {
-        const play = makePlay(row), reset = row.final ? FINAL_RESET : row.endDrive ? DRIVE_RESET : RESET;
+        const sim = NEW && canSim(row.kind, row.action), play = makePlay(row, sim);
+        if (sim) {
+          const rec = simulate({ ...play, turn: play.swap, roles: play.who?.roles ?? play.roles, droles: play.who?.droles ?? play.droles, man: play.who?.man, kind: row.kind, td: row.td, gain: row.gain, oob: / ob at /.test(row.text) });
+          Object.assign(play, { rec, tEnd: rec.tEnd, release: rec.release, catchT: rec.catchT });
+        }
+        const reset = "manual" in mainCv.dataset && row === rows[rows.length - 1] ? 6 : row.final ? FINAL_RESET : row.endDrive ? DRIVE_RESET : RESET;
         const banner = row.final ? game.final
           : row.defTD ? (row.action === "pass" ? "PICK SIX" : "TOUCHDOWN")
-          : row.down === "Two-point try" ? "TWO POINTS"
+          : row.down === "Two-point try" ? (row.good === false ? "NO GOOD" : "TWO POINTS")
           : row.td ? "TOUCHDOWN"
+          : row.kick?.how === "blocked" ? "BLOCKED"
           : row.kind === "fg" && row.down !== "Extra point" ? (row.good ? "IT'S GOOD" : "NO GOOD") : "";
         const scorer = row.defTD || (row.final && row.kind === "turnover") || (row.final && !row.td && row.kind !== "fg" && row.after[0] === row.score[0] && row.after[1] === row.score[1] && row.down.startsWith("4th")) ? other(row.team) : row.team;
         script.push({ t0: t, row, L: row.x, play, dur: PRE + play.tEnd + reset, reset, banner, scorer });
@@ -430,23 +620,35 @@ import games from "../data/field-games.json";
       return [clamp(s.L + r[0], -11.5, 111.5), r[1]];
     };
 
+    // An offensive player's spot, from the recording if there is one, otherwise from his route.
+    const spot = (p: Play, n: string, t: number): V => {
+      const r = p.rec?.off[n];
+      return r ? [sample(r.x, t), sample(r.y, t)] : track(p.tracks[n] ?? [[0, ...p.form[n]]], t);
+    };
+
     // Ball in field yards: x, y and height off the ground. Before a turnover changes hands.
+    // On the smoother engine, the man who ends up with it on a pick or a returned kick.
+    const taker = (s: Snap, local: number): V => { const r = s.play.rec!, m = (r.star.off ? r.off : r.def)[r.star.n], t = Math.min(local, r.hold); return [sample(m.x, t), sample(m.y, t)]; };
     function preBall(s: Snap, local: number): B3 {
       const p = s.play, L = s.L;
-      local = Math.min(local, p.tEnd);
+      local = Math.min(local, p.rec?.hold ?? p.tEnd);
       if (p.noSnap || local < 0) return [L, 0, 0];
-      const qb = track(p.tracks.QB ?? [[0, ...p.form.QB]], local);
+      const qb = spot(p, "QB", local);
       if (local < 0.3) { const k = local / 0.3; return [L + lerp(0, qb[0], k), lerp(0, qb[1], k), 1.2 * Math.sin(Math.PI * k)]; }
-      if (p.ball && local >= p.release) { const [x, y, h] = p.ball(local); return [L + x, y, h]; }
+      if (p.ball && local >= p.release) {
+        const [x, y, h] = p.ball(local), u = local - p.catchT;
+        if (p.rec && u > 0) return [L + x + 1.5 * (1 - Math.exp(-2 * u)), y, 1.1 * Math.abs(Math.cos(u * 7)) * Math.exp(-2.4 * u)]; // it hits the turf and bounces
+        return [L + x, y, h];
+      }
       const passer = p.passer && local >= p.pitch! ? p.passer : "QB";
       if (p.passer && local >= p.pitch! && local < p.pitch! + 0.25) {
         const [x, y, h] = flight(track(p.tracks.QB, p.pitch!), track(p.tracks[p.passer], p.pitch! + 0.25), p.pitch!, p.pitch! + 0.25, 0.6, local);
         return [L + x, y, h];
       }
-      const hand = track(p.tracks[passer] ?? [[0, ...p.form[passer]]], local);
+      const hand = spot(p, passer, local);
       if (local < p.release) return [L + hand[0] + 0.5, hand[1] + 0.4, 0];
       if (local < p.catchT) {
-        const a = track(p.tracks[passer], p.release), e = track(p.tracks[p.carrier], p.catchT);
+        const a = spot(p, passer, p.release), e = p.swap && p.rec ? taker(s, p.catchT) : spot(p, p.carrier, p.catchT);
         const [x, y, h] = flight(a, e, p.release, p.catchT, p.arc ?? 2.2, local);
         return [L + x, y, h];
       }
@@ -458,7 +660,8 @@ import games from "../data/field-games.json";
         const c = track(p.tracks[p.lat.to], local);
         return [L + c[0] + 0.5, c[1] + 0.4, 0];
       }
-      const c = track(p.tracks[p.carrier], local);
+      const c = spot(p, p.carrier, local), give = p.rec && p.carrier === "RB" && p.release === p.catchT ? smooth(p.release, p.release + 0.18, local) : 1;
+      if (give < 1) { const h = spot(p, "QB", local); c[0] = lerp(h[0], c[0], give); c[1] = lerp(h[1], c[1], give); }
       return [L + c[0] + 0.5, c[1] + 0.4, 0];
     }
     // The returner's path after a turnover: straight at the goal with a little weave.
@@ -468,12 +671,13 @@ import games from "../data/field-games.json";
     };
     const ballIn = (s: Snap, local: number): B3 => {
       const tn = s.play.turn;
+      if (s.play.swap && s.play.rec && local >= s.play.catchT) { const [x, y] = taker(s, local); return [s.L + x + (s.play.rec.star.off ? 0.5 : -0.5), y + 0.4, 0]; }
       if (tn && local >= tn.t) { const r = returner(s, Math.min(local, s.play.tEnd)); return [r[0] - 0.5, r[1] + 0.4, 0]; }
       return preBall(s, local);
     };
 
     // Everyone's spot at time t (absolute field yards). team 0 is the offense.
-    type Body = { x: number; y: number; team: 0 | 1 | 2; n?: string };
+    type Body = { x: number; y: number; team: 0 | 1 | 2; n?: string; a?: number; stride?: number; speed?: number; down?: number; size?: number };
     const PURSUIT: Record<string, number> = { D: 0.85, L: 0.8, C: 0.75, F: 0.6, S: 0.6 };
     function stateAt(t: number) {
       const { i, s, next, local } = snapAt(t), p = s.play, tn = p.turn;
@@ -539,6 +743,16 @@ import games from "../data/field-games.json";
         for (const n in DEF) { const [x, y] = defAt(n, p.tEnd), f = defForm(next, n); bodies.push({ x: lerp(x, next.L + f[0], k), y: lerp(y, f[1], k), team: 1 }); }
         ball = [lerp(ball[0], next.L, k), lerp(ball[1], 0, k), 0];
       }
+      // the smoother engine: same players in the same order, placed from the recording
+      if (p.rec && !flip) {
+        const at = Math.max(0, local);
+        let m = Object.keys(REFS).length;
+        for (const [team, L] of [[p.rec.off, Object.keys(OFF)], [p.rec.def, Object.keys(DEF)]] as const) for (const n of L) {
+          const r = team[n], b = bodies[m++];
+          b.x = lerp(s.L + sample(r.x, at), b.x, jog); b.y = lerp(sample(r.y, at), b.y, jog);
+          b.a = sample(r.a, at); b.stride = sample(r.stride, at); b.speed = sample(r.speed, at); b.down = sample(r.down, at); b.size = r.size;
+        }
+      }
       // after a fade the next possession's colors take over
       const offense = (flip ? next : s).row.team;
       const turned = !!tn && local >= tn.t;
@@ -550,8 +764,20 @@ import games from "../data/field-games.json";
     const TURF = ["#7f9a5c", "#88a364"], CHALK = "#f1ead8";
     const TEAMS = game.teams;
 
-    function player(g: CanvasRenderingContext2D, team: string, t: number, moving: boolean, seed: number) {
-      const c = TEAMS[team], st = moving ? Math.sin(t * 15 + seed) : 0;
+    function player(g: CanvasRenderingContext2D, team: string, t: number, moving: boolean, seed: number, step?: number, down = 0) {
+      const c = TEAMS[team], st = step ?? (moving ? Math.sin(t * 15 + seed) : 0);
+      if (down > 0) {
+        // on the ground: stretched out along the way he was going, legs behind him
+        const out = 0.95 * down;
+        ell(g, -out, -0.3, 0.42 + 0.35 * down, 0.22, c.pants);
+        ell(g, -out, 0.3, 0.42 + 0.35 * down, 0.22, c.pants);
+        ell(g, 0.35 * down, -0.8, 0.36 + 0.3 * down, 0.2, c.jersey);
+        ell(g, 0.35 * down, 0.8, 0.36 + 0.3 * down, 0.2, c.jersey);
+        ell(g, 0, 0, 0.62 + 0.2 * down, 0.85 - 0.12 * down, c.jersey);
+        ell(g, 0.1 + 0.7 * down, 0, 0.46, 0.44, c.helmet);
+        g.fillStyle = c.stripe; g.fillRect(-0.3 + 0.7 * down, -0.09, 0.8, 0.18);
+        return;
+      }
       ell(g, 0.45 * st, -0.42, 0.42, 0.22, c.pants);
       ell(g, -0.45 * st, 0.42, 0.42, 0.22, c.pants);
       ell(g, -0.35 * st, -0.95, 0.36, 0.2, c.jersey);
@@ -584,6 +810,8 @@ import games from "../data/field-games.json";
       const small = W < 640;
       // phones fit the field to the width (the intro is tall there), desktops to the height
       CW = small ? 6 : 8; CH = small ? 9 : 11; ppy = small ? W / 26 : H / 33; VIEW_H = H / ppy;
+      if (NEW) { CW = small ? 5 : 6; CH = small ? 7 : 8; }
+      if (game.mini) { const k = W / 1130; CW = Math.max(1, Math.round((NEW ? 6 : 8) * k * dpr)) / dpr; CH = Math.max(1, Math.round((NEW ? 8 : 11) * k * dpr)) / dpr; ppy = H / 33; VIEW_H = 33; }
       COLS = Math.ceil(W / CW); ROWS = Math.ceil(H / CH);
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -608,8 +836,8 @@ import games from "../data/field-games.json";
     let bugKey = "", wpKey = -1;
     if (bug.wp) {
       bug.wpsrc.textContent = game.wpSource === "ESPN" ? "ESPN" : "EST.";
-      bug.wp.title = game.wpSource === "ESPN" ? "Win probability: ESPN's, before each snap"
-        : "Win probability: estimated from the score, clock and field position (ESPN has none for this game)";
+      bug.wp.title = game.wpNote ?? (game.wpSource === "ESPN" ? "Win probability: ESPN's, before each snap"
+        : "Win probability: estimated from the score, clock and field position (ESPN has none for this game)");
     }
     // Win probability before the snap, sliding to the next snap's number once the play is over.
     function updateWP(st: ReturnType<typeof stateAt>) {
@@ -621,7 +849,7 @@ import games from "../data/field-games.json";
       wpKey = pct * 100 + a;
       bug.wpa.textContent = `${game.away} ${100 - pct}%`;
       bug.wph.textContent = `${pct}% ${game.home}`;
-      bug.wpbar.innerHTML = `<span style="color:${TEAMS[game.away].zone[1]}">${"█".repeat(a)}</span><span style="color:${TEAMS[game.home].zone[1]}">${"▓".repeat(N - a)}</span>`;
+      bug.wpbar.innerHTML = `<span style="color:${TEAMS[game.away].bar ?? TEAMS[game.away].zone[1]}">${"█".repeat(a)}</span><span style="color:${TEAMS[game.home].bar ?? TEAMS[game.home].zone[1]}">${"▓".repeat(N - a)}</span>`;
     }
     function updateBug(st: ReturnType<typeof stateAt>) {
       const { s, i, after } = st, row = s.row, key = `${i}${after}`;
@@ -635,19 +863,69 @@ import games from "../data/field-games.json";
       bug.text.textContent = after ? row.text + (row.note ? ` ${row.note}` : "") : i === 0 ? game.intro : prev.text;
     }
 
+    // The smoother engine's painting. Colors go down as one small image blown up to size, the turf's
+    // characters and the grid lines are drawn once and reused, and only players get live characters.
+    // Characters hold still instead of flickering, and a player's edges blend into the turf, so he
+    // glides across cells and doesn't jump between them.
+    const [colorC, colorX] = mk(), [turfC, turfX] = mk();
+    let turfKey = "";
+    function paintFast(field: Float32Array, sprites: Float32Array) {
+      const key = `${cv.width}x${cv.height}`, font = `500 ${CH * 0.8}px "Courier Prime", monospace`;
+      if (key !== turfKey) {
+        turfKey = key;
+        colorC.width = COLS; colorC.height = ROWS;
+        turfC.width = cv.width; turfC.height = cv.height;
+        turfX.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
+        turfX.font = font; turfX.textAlign = "center"; turfX.textBaseline = "middle"; turfX.fillStyle = "rgba(60,62,35,0.3)";
+        for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) if (hash(i, j, 1) > 0.55) turfX.fillText(",.'`"[(hash(i, j, 2) * 4) | 0], (i + 0.5) * CW, (j + 0.5) * CH + 1);
+      }
+      const img = colorX.createImageData(COLS, ROWS), d = img.data, chars: number[] = [];
+      for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
+        const o = (j * COLS + i) * 4, sa = sprites[o + 3], shade = i > 0 && j > 0 ? 0.3 * smooth(0.1, 0.6, sprites[((j - 1) * COLS + i - 1) * 4 + 3]) : 0;
+        const k = sa > 0.12 ? smooth(0.12, 0.8, sa) : 0;
+        for (let c = 0; c < 3; c++) d[o + c] = lerp(lerp(field[o + c], [20, 32, 18][c], shade), sprites[o + c], k);
+        d[o + 3] = 255;
+        if (sa > 0.4) chars.push(i, j);
+      }
+      colorX.putImageData(img, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(colorC, 0, 0, COLS * CW, ROWS * CH);
+      ctx.drawImage(turfC, 0, 0, W, H);
+      ctx.font = font;
+      for (let n = 0; n < chars.length; n += 2) {
+        const i = chars[n], j = chars[n + 1], o = (j * COLS + i) * 4, c: C3 = [d[o], d[o + 1], d[o + 2]], l = lum(c);
+        ctx.fillStyle = rgb(c); ctx.fillRect(i * CW, j * CH, CW, CH);
+        ctx.fillStyle = rgb(l < 0.45 ? mix(c, [255, 255, 255], 0.5) : mix(c, INK, 0.5), smooth(0.4, 0.7, sprites[o + 3]));
+        ctx.fillText(RAMP[Math.min(RAMP.length - 1, Math.floor(l * 6 + hash(i, j, 0) * 3))], (i + 0.5) * CW, (j + 0.5) * CH + 1);
+      }
+      ctx.fillStyle = rgb(PAPER, 0.5);
+      const line = game.mini ? 0.5 : 1;
+      for (let i = 1; i < COLS; i++) ctx.fillRect(i * CW - line / 2, 0, line, H);
+      for (let j = 1; j < ROWS; j++) ctx.fillRect(0, j * CH - line / 2, W, line);
+    }
+
     const RAMP = "@%#*+=-:.";
     const EDGE = "',.o:;";
 
     function draw(t: number) {
       if (!COLS || !ROWS) return; // not laid out yet
       const st = stateAt(t), { s, local } = st;
-      updateBug(st);
-      updateWP(st);
+      if (!game.quiet) { updateBug(st); updateWP(st); }
       // the camera trails the ball a little; on wide screens it keeps the ball right of the intro text
       let cam = 0;
       for (let k = 0; k < 5; k++) cam += stateAt(t - k * 0.15).ball[0] / 5;
-      const viewW = W / ppy, at = W >= 900 ? 0.6 : 0.45;
-      const left = clamp(cam - viewW * at, -12 - (W >= 900 ? viewW * 0.4 : 0), (W >= 900 ? 124 : 112) - viewW), top = -VIEW_H / 2;
+      if (s.play.rec) cam = st.flip ? st.next.L : lerp(s.L + (local > 0 ? sample(s.play.rec.cam, local) : 0), st.next.L, st.jog);
+      const viewW = W / ppy, wide = W >= 900 || !!game.mini, at = wide ? 0.6 : 0.45;
+      const left = clamp(cam - viewW * at, -12 - (wide ? viewW * 0.4 : 0), (wide ? 124 : 112) - viewW);
+      // the near sideline sits along the top of the view; the smoother engine's camera can slide up and
+      // down the field, so there it stays put on the field, and there's a far sideline too
+      const base = NEW ? -Math.max(VIEW_H, 33) / 2 : -VIEW_H / 2, high = NEW ? Math.max(VIEW_H, 33) : VIEW_H;
+      let pan = 0;
+      if (NEW) {
+        const y = s.play.rec && !st.flip && local > 0 ? sample(s.play.rec.camY, local) * (1 - st.jog) : 0, room = Math.max(1, VIEW_H / 2 - 7);
+        pan = clamp(y > room ? y - room : y < -room ? y + room : 0, Math.min(0, base + VIEW_H / 2), Math.max(0, SIDELINE.bottom + 3 - VIEW_H / 2));
+      }
+      const top = pan - VIEW_H / 2;
       const kx = (SS * ppy) / CW, ky = (SS * ppy) / CH;
       const defense = other(st.offense);
 
@@ -680,24 +958,36 @@ import games from "../data/field-games.json";
       if (left < 62 && left + viewW > 38) {
         const [word, color] = game.midfield;
         fx.font = `600 ${Math.min(5.5, 26 / (word.length * 0.62))}px "Oswald", sans-serif`;
-        fx.fillStyle = color; fx.fillText(word, 50, 0);
+        fx.globalAlpha = NEW ? 0.45 : 1; fx.fillStyle = color; fx.fillText(word, 50, 0); fx.globalAlpha = 1;
       }
       for (const [x, i, rot] of [[-5, 0, Math.PI / 2], [105, 1, -Math.PI / 2]] as const) {
         if (x < left - 10 || x > left + viewW + 10) continue;
         const word = zones[i][0];
-        fx.font = `600 ${Math.min(6, 44 / word.length)}px "Oswald", sans-serif`;
-        fx.save(); fx.translate(x, 0); fx.rotate(rot); fx.fillStyle = CHALK; fx.fillText(word, 0, 0); fx.restore();
+        // measured, so every name fits inside the paint: up to 7 yards tall, a yard and a half clear of
+        // each edge of the usual view, centered in it (long names get narrower before they get shorter)
+        const y0 = base + high * 0.1, y1 = base + high, room = y1 - y0 - 3;
+        fx.font = '600 10px "Oswald", sans-serif';
+        const m = fx.measureText(word), tall = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent, wide = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
+        const kw = Math.min(6.6 / tall, room / wide), kt = Math.min(6.6 / tall, kw * 1.35);
+        fx.save(); fx.translate(x, (y0 + y1) / 2); fx.rotate(rot); fx.scale(kw, kt);
+        fx.fillStyle = light(zones[i][1]) ? "#231c14" : CHALK; // dark letters on gold and other light paint
+        fx.fillText(word, (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2, (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+        fx.restore();
       }
       for (const x of [-10, 110]) { fx.fillStyle = "#e8c440"; fx.fillRect(x - 0.3, -3.1, 0.6, 6.2); ell(fx, x, -3.1, 0.5, 0.5, "#e8c440"); ell(fx, x, 3.1, 0.5, 0.5, "#e8c440"); }
       // the near sideline along the top of the view: a white border, then the sideline where the chain crew works
-      const edge = top + VIEW_H * 0.1;
-      fx.fillStyle = "#cdbf9f"; fx.fillRect(left - 1, top - 1, viewW + 2, edge - top + 1);
+      const edge = base + high * 0.1;
+      fx.fillStyle = "#cdbf9f"; fx.fillRect(left - 1, base - 1, viewW + 2, edge - base + 1);
       fx.fillStyle = CHALK; fx.fillRect(Math.max(left - 1, -10), edge - 0.5, Math.min(110, left + viewW + 1) - Math.max(left - 1, -10), 0.5);
+      if (NEW) {
+        fx.fillStyle = "#cdbf9f"; fx.fillRect(left - 1, SIDELINE.bottom, viewW + 2, 12);
+        fx.fillStyle = CHALK; fx.fillRect(Math.max(left - 1, -10), SIDELINE.bottom, Math.min(110, left + viewW + 1) - Math.max(left - 1, -10), 0.5);
+      }
       // line of scrimmage and line to gain, the way TV draws them
       const lineRow = st.shownLine, lines = st.after && !st.fade ? 1 - smooth(0, 0.6, local - s.play.tEnd) : 1;
       fx.globalAlpha = 0.85 * lines;
-      fx.fillStyle = "#3d6db0"; fx.fillRect(lineRow.L - 0.25, edge, 0.5, 54);
-      if (lineRow.row.toGain) { fx.fillStyle = "#e3b62f"; fx.fillRect(lineRow.row.toGain - 0.25, edge, 0.5, 54); }
+      fx.fillStyle = "#3d6db0"; fx.fillRect(lineRow.L - 0.25, edge, 0.5, NEW ? SIDELINE.bottom - edge : 54);
+      if (lineRow.row.toGain) { fx.fillStyle = "#e3b62f"; fx.fillRect(lineRow.row.toGain - 0.25, edge, 0.5, NEW ? SIDELINE.bottom - edge : 54); }
       fx.globalAlpha = 1;
       const field = cells(fx);
 
@@ -722,7 +1012,7 @@ import games from "../data/field-games.json";
 
       // the chain crew on the sideline strip: the down marker at the line, the chains from the start
       // of the series to the line to gain
-      const jog = st.fade ? (st.flip ? 1 : 0) : st.jog, A = s.row, Bn = st.next.row, cy = top + VIEW_H * 0.065;
+      const jog = st.fade ? (st.flip ? 1 : 0) : st.jog, A = s.row, Bn = st.next.row, cy = base + high * 0.065;
       const series = (r: Row) => (r.toGain && /^\d/.test(r.down) ? r.toGain : null);
       const gA = series(A), gB = series(Bn), g = jog < 0.5 ? gA : gB, g2 = gA && gB ? lerp(gA, gB, jog) : g;
       if (g2) {
@@ -734,16 +1024,23 @@ import games from "../data/field-games.json";
 
       const later = stateAt(t + 0.05).bodies;
       const live = local > 0 && local <= s.play.tEnd && !s.play.noSnap && !st.turned;
-      st.bodies.forEach((b, k) => {
+      // the man with the ball is drawn last, so he shows on top of a pile
+      const order = st.bodies.map((_, k) => k), lead = s.play.rec?.star;
+      const star = lead && !st.flip ? Object.keys(REFS).length + (lead.off ? Object.keys(OFF).indexOf(lead.n) : Object.keys(OFF).length + Object.keys(DEF).indexOf(lead.n)) : -1;
+      if (star >= 0) order.push(...order.splice(star, 1));
+      order.forEach((k) => {
+        const b = st.bodies[k];
         const dx = later[k].x - b.x, dy = later[k].y - b.y, moving = Math.hypot(dx, dy) > 0.05;
         let a = moving ? Math.atan2(dy, dx) : b.team ? Math.PI : 0;
         if ((b.team && live) || b.team === 2) a = Math.atan2(st.ball[1] - b.y, st.ball[0] - b.x);
+        if (b.a !== undefined) a = b.a;
         sx.save(); sx.translate(b.x, b.y); sx.rotate(a);
         if (b.team === 2) { sx.scale(1.6, 1.6); official(sx, t, moving, k, b.n === "R"); sx.restore(); return; }
         const celebrating = st.banner && (b.team === 0) === (s.scorer === s.row.team);
         const hop = celebrating ? Math.abs(Math.sin(t * 8 + k)) * 0.15 : 0;
-        sx.scale(1.75 + hop, 1.75 + hop);
-        player(sx, b.team ? defense : st.offense, t, moving, k); sx.restore();
+        const size = b.size ?? (NEW ? 1.6 : 1.75);
+        sx.scale(size + hop, size + hop);
+        player(sx, b.team ? defense : st.offense, t, moving, k, b.stride === undefined ? undefined : Math.sin(b.stride) * clamp(b.speed! / 3), b.down); sx.restore();
       });
       if (s.play.noSnap && local > 0.15 && !st.after) ell(sx, s.L + 1.5, -4, 0.7, 0.5, "#f2d230"); // the flag
       const [bx, by, bh] = st.ball;
@@ -753,28 +1050,30 @@ import games from "../data/field-games.json";
         sx.setTransform(1, 0, 0, 1, 0, 0);
         const small = W < 640, size = Math.min(sc.height * 0.2, (sc.width * (small ? 0.92 : 0.5)) / (st.banner.length * 0.62));
         sx.font = `600 ${size}px "Oswald", sans-serif`; sx.textAlign = "center"; sx.textBaseline = "middle";
-        sx.fillStyle = st.banner === "NO GOOD" ? "#e8c440" : TEAMS[s.scorer].zone[1];
+        sx.fillStyle = st.banner === "NO GOOD" || st.banner === "BLOCKED" ? "#e8c440" : TEAMS[s.scorer].zone[1];
         sx.fillText(st.banner, sc.width * (small ? 0.5 : 0.7), sc.height * (small ? 0.72 : 0.5));
       }
       const sprites = cells(sx);
 
       // paint the cells
       ctx.clearRect(0, 0, W, H);
-      ctx.font = `500 ${Math.round(CH * 0.8)}px "IBM Plex Mono", monospace`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      const gapW = game.mini ? 0.25 : 0.5;
+      ctx.font = `500 ${game.mini ? CH * 0.8 : Math.round(CH * 0.8)}px "IBM Plex Mono", monospace`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       const tick = Math.floor(t * 6);
-      for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
+      if (NEW) paintFast(field, sprites);
+      else for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
         const o = (j * COLS + i) * 4, x = i * CW, y = j * CH, sa = sprites[o + 3];
         let f: C3 = [field[o], field[o + 1], field[o + 2]];
         if (i > 0 && j > 0 && sprites[((j - 1) * COLS + i - 1) * 4 + 3] > 0.3) f = mix(f, [20, 32, 18], 0.3);
         const flick = hash(i, j, tick);
         if (sa > 0.5) {
           const c: C3 = [sprites[o], sprites[o + 1], sprites[o + 2]], l = lum(c);
-          ctx.fillStyle = rgb(c); ctx.fillRect(x + 0.5, y + 0.5, CW - 1, CH - 1);
+          ctx.fillStyle = rgb(c); ctx.fillRect(x + gapW, y + gapW, CW - 2 * gapW, CH - 2 * gapW);
           ctx.fillStyle = rgb(l < 0.45 ? mix(c, [255, 255, 255], 0.55) : mix(c, INK, 0.55));
           ctx.fillText(RAMP[Math.min(RAMP.length - 1, Math.floor(l * 6 + flick * 3))], x + CW / 2, y + CH / 2 + 1);
           continue;
         }
-        ctx.fillStyle = rgb(f); ctx.fillRect(x + 0.5, y + 0.5, CW - 1, CH - 1);
+        ctx.fillStyle = rgb(f); ctx.fillRect(x + gapW, y + gapW, CW - 2 * gapW, CH - 2 * gapW);
         if (sa > 0.12) {
           ctx.fillStyle = rgb([sprites[o], sprites[o + 1], sprites[o + 2]], Math.min(1, sa * 1.8));
           ctx.fillText(EDGE[(flick * EDGE.length) | 0], x + CW / 2, y + CH / 2 + 1);
@@ -801,27 +1100,48 @@ import games from "../data/field-games.json";
     const still = !!pick || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const sig = script.find((s) => s.row.still) ?? script[script.length - 1];
     const stillT = pick ? pick.t0 + PRE + Number(q.get("at") ?? 0) : sig.t0 + 0.6;
-    let visible = true, last = 0, alive = true;
+    let visible = true, last = 0, alive = true, done = false, shown = 0;
     const t0 = performance.now();
     resize();
-    const ro = new ResizeObserver(() => { resize(); if (still) draw(stillT); });
+    const ro = new ResizeObserver(() => { resize(); draw(still ? stillT : shown); }); // resizing wipes the canvas
     const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; });
     ro.observe(cv); io.observe(cv);
+    // the page can hold the picture ("tv:pause") and let it run again ("tv:go")
+    let frozen = 0, held = 0;
+    const pause = () => { frozen ||= performance.now(); };
+    const go = () => { if (frozen) { held += performance.now() - frozen; frozen = 0; } };
+    window.addEventListener("tv:pause", pause); window.addEventListener("tv:go", go);
     if (still) draw(stillT);
     else {
       draw(0); // paint the first frame right away
+      // (on a page that sends its own plays, "tv:done" goes out at the top of the last fade)
       const loop = (now: number) => {
         if (!alive) return;
-        if (visible && now - last > 33) { last = now; draw((now - t0) / 1000); }
+        if (frozen) return void requestAnimationFrame(loop);
+        if (visible && !(done && cv !== mainCv) && now - last > (NEW ? 15 : 33)) {
+          last = now;
+          const t = ((now - t0 - held) / 1000) * (game.rate ?? 1);
+          if ("manual" in mainCv.dataset && t >= TOTAL - script[script.length - 1].reset / 2 && !done) { done = true; window.dispatchEvent(new CustomEvent("tv:done", { detail: cv.id })); if (!alive) return; }
+          draw((shown = t));
+        }
         requestAnimationFrame(loop);
       };
       requestAnimationFrame(loop);
     }
     document.fonts?.ready.then(() => alive && still && draw(stillT));
-    return () => { alive = false; ro.disconnect(); io.disconnect(); };
+    return () => { alive = false; window.removeEventListener("tv:pause", pause); window.removeEventListener("tv:go", go); ro.disconnect(); io.disconnect(); };
   }
 
-  {
+  if ("manual" in cv.dataset) {
+    // a page can have more than one screen: `screen` is the id of another canvas to play on
+    const stops: Record<string, () => void> = {};
+    window.addEventListener("tv:show", (e) => {
+      const game = (e as CustomEvent<Game & { screen?: string }>).detail, id = game.screen ?? cv.id, on = document.getElementById(id) as HTMLCanvasElement;
+      stops[id]?.();
+      stops[id] = run(game, new URLSearchParams(location.search), on);
+      on.style.opacity = "1";
+    });
+  } else {
     const q = new URLSearchParams(location.search), asked = games.find((g) => g.slug === q.get("game"));
     load(asked?.slug ?? games[Math.floor(Math.random() * games.length)].slug, q);
   }

@@ -1,0 +1,46 @@
+---
+// PROTOTYPE, not linked from anywhere: search nfl.plays and watch the matches on the TV.
+// It only exists on the dev server; a real build sends /film/ home.
+import Base from "../layouts/Base.astro";
+import FieldAscii from "../components/FieldAscii.astro";
+import FilmSearch from "../components/FilmSearch.astro";
+if (!import.meta.env.DEV) return Astro.redirect("/");
+
+---
+<Base title="Film room" description="Search every NFL play since 1999 and watch it on the TV.">
+  <h1 class="sr-only">Film room</h1>
+  <section class="top">
+    <div class="tv">
+      <div class="tv-screen">
+        <FieldAscii manual />
+        <p id="tv-note">Warming up the projector</p>
+      </div>
+    </div>
+    <div id="bugslot"></div>
+  </section>
+
+  <FilmSearch auto />
+</Base>
+
+<script is:inline>document.getElementById("bugslot").appendChild(document.getElementById("field-bug"));</script>
+
+<style is:global>
+  /* The TV and score bug, as on the home page. */
+  .top { max-width: 1320px; margin: 0 auto; padding: 4px 32px 0; }
+  .tv { background: #141414; padding: 14px; border-radius: 16px; box-shadow: 0 14px 40px rgb(0 0 0 / 0.5), inset 0 0 0 2px #2c2c2c; }
+  .tv-screen { position: relative; overflow: hidden; background: #f3ebdc; border-radius: 6px; aspect-ratio: 15 / 8; max-height: 60vh; width: 100%; }
+  .tv .field-ascii { mask-image: none !important; }
+  #tv-note { position: absolute; inset: 0; display: grid; place-items: center; color: #6b6253; }
+  #tv-note[hidden] { display: none; }
+  #bugslot { margin-top: 14px; }
+  #bugslot #field-bug { width: 100% !important; background: transparent !important; border: 1px solid var(--color-rule) !important; border-radius: 6px; }
+  #bugslot #field-bug .text-press { color: var(--color-answer) !important; }
+  #bugslot #field-bug p { color: #cfcfc8 !important; }
+
+  @media (max-width: 860px) {
+    .top { padding-left: 16px; padding-right: 16px; }
+    .tv { padding: 8px; border-radius: 12px; }
+    .tv-screen { aspect-ratio: 16 / 9; max-height: none; }
+    #bugslot [data-bug="wpbar"] { font-size: 7px; }
+  }
+</style>

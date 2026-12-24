@@ -1,0 +1,156 @@
+[
+ {
+  "title": "",
+  "date": "",
+  "home": "CIN",
+  "final": "",
+  "midfield": [
+   "BENGALS",
+   "#FB4F14"
+  ],
+  "zones": [
+   [
+    "BENGALS",
+    "#FB4F14"
+   ],
+   [
+    "BENGALS",
+    "#FB4F14"
+   ]
+  ],
+  "wpSource": "nflverse",
+  "wpNote": "Win probability: nflverse's estimate, before and after the play",
+  "slug": "2021_01_MIN_CIN-3865",
+  "away": "MIN",
+  "intro": "Bengals ball, up 3.",
+  "wpFinal": 0.89,
+  "teams": {
+   "MIN": {
+    "jersey": "#f6f3ec",
+    "helmet": "#4F2683",
+    "stripe": "#FFC62F",
+    "pants": "#4F2683",
+    "zone": [
+     "VIKINGS",
+     "#4F2683"
+    ],
+    "bar": "#8165a4"
+   },
+   "CIN": {
+    "jersey": "#FB4F14",
+    "helmet": "#FB4F14",
+    "stripe": "#000000",
+    "pants": "#e4e0d6",
+    "zone": [
+     "BENGALS",
+     "#FB4F14"
+    ],
+    "bar": "#fb4f14"
+   }
+  },
+  "plays": [
+   {
+    "kind": "run",
+    "team": "CIN",
+    "x": 45,
+    "gain": 7,
+    "toGain": 56,
+    "down": "2nd & 11 at CIN 45",
+    "clock": "4th 2:39",
+    "text": "S.Perine right guard to MIN 48 for 7 yards (B.Breeland).",
+    "td": false,
+    "side": 1,
+    "endDrive": true,
+    "still": true,
+    "shotgun": true,
+    "score": [
+     21,
+     24
+    ],
+    "after": [
+     21,
+     24
+    ],
+    "wp": 0.807
+   }
+  ]
+ },
+ {
+  "title": "",
+  "date": "",
+  "home": "CIN",
+  "final": "",
+  "midfield": [
+   "BENGALS",
+   "#FB4F14"
+  ],
+  "zones": [
+   [
+    "BENGALS",
+    "#FB4F14"
+   ],
+   [
+    "BENGALS",
+    "#FB4F14"
+   ]
+  ],
+  "wpSource": "nflverse",
+  "wpNote": "Win probability: nflverse's estimate, before and after the play",
+  "slug": "2021_17_KC_CIN-3813",
+  "away": "KC",
+  "intro": "Bengals ball, tied.",
+  "wpFinal": 0.743,
+  "teams": {
+   "KC": {
+    "jersey": "#f6f3ec",
+    "helmet": "#E31837",
+    "stripe": "#FFB612",
+    "pants": "#E31837",
+    "zone": [
+     "CHIEFS",
+     "#E31837"
+    ],
+    "bar": "#e54860"
+   },
+   "CIN": {
+    "jersey": "#FB4F14",
+    "helmet": "#FB4F14",
+    "stripe": "#000000",
+    "pants": "#e4e0d6",
+    "zone": [
+     "BENGALS",
+     "#FB4F14"
+    ],
+    "bar": "#fb4f14"
+   }
+  },
+  "plays": [
+   {
+    "kind": "pass",
+    "target": "WR",
+    "air": 24,
+    "team": "CIN",
+    "x": 59,
+    "gain": 30,
+    "toGain": 86,
+    "down": "3rd & 27 at KC 41",
+    "clock": "4th 3:19",
+    "text": "J.Burrow pass deep right to J.Chase pushed ob at KC 11 for 30 yards (C.Ward).",
+    "td": false,
+    "side": 1,
+    "endDrive": true,
+    "still": true,
+    "shotgun": true,
+    "score": [
+     31,
+     31
+    ],
+    "after": [
+     31,
+     31
+    ],
+    "wp": 0.536
+   }
+  ]
+ }
+]

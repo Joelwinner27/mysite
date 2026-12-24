@@ -11,7 +11,7 @@ const bodies: Record<string, typeof FirstTouchdown> = { "first-touchdown": First
 
 // Only finished posts are built; the rest forward to the home page (netlify.toml).
 export async function getStaticPaths() {
-  const posts = await getCollection("analysis", (p) => shown.analysis.includes(p.id));
+  const posts = await getCollection("analysis", (p) => shown.analysis.includes(p.id) || (import.meta.env.DEV && p.id === "go-for-two")); // (go-for-two: for the /home-next/ prototype only)
   return posts.map((post) => ({ params: { slug: post.id }, props: { post } }));
 }
 
