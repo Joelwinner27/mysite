@@ -5,9 +5,10 @@ import "katex/dist/katex.min.css";
 import { formatDate, hasPage, readingTime } from "../../data/site";
 import { trailTo } from "../../data/board";
 import FirstTouchdown from "../../components/posts/FirstTouchdown.astro";
+import GoForTwo from "../../components/posts/GoForTwo.astro";
 
 // Posts whose body is a component (typed math, figures) instead of the markdown file.
-const bodies: Record<string, typeof FirstTouchdown> = { "first-touchdown": FirstTouchdown };
+const bodies: Record<string, typeof FirstTouchdown> = { "first-touchdown": FirstTouchdown, "go-for-two": GoForTwo };
 
 // Only finished posts are built; the rest forward to the home page (netlify.toml).
 export async function getStaticPaths() {

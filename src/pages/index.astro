@@ -68,8 +68,10 @@ import { blanks } from "../lib/film";
     const doc = new DOMParser().parseFromString(await r.text(), "text/html"), el = document.importNode(doc.querySelector<HTMLElement>("article.post")!, true);
     const have = new Set([...document.querySelectorAll("style, link[rel=stylesheet]")].map((s) => s.getAttribute("data-vite-dev-id") ?? s.getAttribute("href") ?? s.textContent));
     for (const s of doc.querySelectorAll("style, link[rel=stylesheet]")) if (!el.contains(s) && !have.has(s.getAttribute("data-vite-dev-id") ?? s.getAttribute("href") ?? s.textContent)) document.head.append(document.importNode(s, true));
+    // a browser runs a module once per address, so each post asks for the SQL cells under its own
+    const isCells = (s: HTMLScriptElement) => s.getAttribute("src") === "/sql/cell.js";
     // scripts that come in this way don't run until they're made fresh
-    const scripts = [...el.querySelectorAll("script")].map((old) => { const s = document.createElement("script"); for (const a of old.attributes) s.setAttribute(a.name, a.value); s.textContent = old.textContent; s.async = false; old.remove(); return s; });
+    const scripts = [...el.querySelectorAll("script")].map((old) => { const s = document.createElement("script"); for (const a of old.attributes) s.setAttribute(a.name, a.value); if (isCells(s)) s.src += `?for=${encodeURIComponent(href)}`; s.textContent = old.textContent; s.async = false; old.remove(); return s; });
     const out = el.querySelector("a.back"); if (out) out.textContent = "← back to the TV";
     const post = { title: doc.title, el, scripts };
     posts.set(href, post);

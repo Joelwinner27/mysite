@@ -1,0 +1,397 @@
+---
+// The body of "Down 14, go for 2?" (/analysis/go-for-two/).
+// Its title, summary and date live in src/content/analysis/go-for-two.md.
+// Math is typed with KaTeX at build time: M() for a line of its own, I() inside a sentence.
+import katex from "katex";
+import SqlCells from "./SqlCells.astro";
+const M = (s: string) => katex.renderToString(s, { displayMode: true, throwOnError: false });
+const I = (s: string) => katex.renderToString(s, { displayMode: false, throwOnError: false });
+const teams = [...Array(3).fill("swing"), ...Array(11).fill("win"), ...Array(86).fill("lose")]; // of 100 teams in this spot
+---
+    <p class="ans big">⇒ Yes, but you'll probably still lose.</p>
+    <p>You're down 14 late and you just scored. Kick the extra point, or go for 2? The math says go for 2, and it isn't close. It also barely matters. It moves your chance of winning from about 11% to about 14%.</p>
+    <figure class="hundred">
+      <div class="dots" role="img" aria-label="Of 100 teams in this spot, 86 lose either way, 11 win even if they kick, and 3 more win by going for 2.">{teams.map((t) => <i class={t} />)}</div>
+      <ul>
+        <li><i class="swing"></i><b>3</b> more win by going for 2</li>
+        <li><i class="win"></i><b>11</b> win even if they kick</li>
+        <li><i class="lose"></i><b>86</b> lose either way</li>
+      </ul>
+      <figcaption>Out of 100 teams that score to trail by 8 in the fourth quarter, on average. Those three red dots are the whole argument.</figcaption>
+    </figure>
+    <p>This spot comes up about 16 times a season across the entire league. If every team went from always kicking to always going for 2, it would add about <b>one extra win every two years, for all 32 teams combined</b>.</p>
+    <p>So there are three things to look at: why it's right, why it barely matters, and why coaches believe in it anyway.</p>
+
+    <h2>Why it's right</h2>
+    <p class="ans">⇒ If you score twice, going for 2 first wins 60.5% of the time. Kicking twice wins 50%.</p>
+    <p>Start with the best case: you score again and the other team doesn't. Which plan wins most often?</p>
+    <div class="worked">
+      <p>let <span set:html={I(String.raw`p`)} /> = chance a 2 point try works. NFL teams make about 48%</p>
+      <p>assume</p>
+      <p class="aside">you score a second touchdown and they don't score in between<br />extra points always go in<br />overtime is a coin flip</p>
+      <p>A: kick both. Down 7, then tied. Every game goes to overtime</p>
+      <Fragment set:html={M(String.raw`P(\text{win}) = 0.5`)} />
+      <p>B: kick first, go for 2 on the second touchdown. One try, no overtime</p>
+      <Fragment set:html={M(String.raw`P(\text{win}) = p`)} />
+      <p>C: go for 2 on the first touchdown</p>
+      <p class="aside">make it: down 6, so the next touchdown and kick win by 1<br />miss it: down 8, so go for 2 again to force overtime</p>
+      <Fragment set:html={M(String.raw`P(\text{win}) = p + (1-p)\cdot p \cdot 0.5`)} />
+    </div>
+    <div class="scroll"><table class="chalk">
+      <thead><tr><th>2 point rate</th><th>A: kick both</th><th>B: 2 on the second</th><th>C: 2 on the first</th></tr></thead>
+      <tbody>
+        <tr><td>35%</td><td>50.0%</td><td>35.0%</td><td>46.4%</td></tr>
+        <tr><td>40%</td><td>50.0%</td><td>40.0%</td><td>52.0%</td></tr>
+        <tr class="hot"><td>48%</td><td>50.0%</td><td>48.0%</td><td>60.5%</td></tr>
+        <tr><td>55%</td><td>50.0%</td><td>55.0%</td><td>67.4%</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>When each one wins</h3>
+    <div class="worked">
+      <p>B beats A only when</p>
+      <Fragment set:html={M(String.raw`p > 50\%`)} />
+      <p>C beats A when</p>
+      <Fragment set:html={M(String.raw`\begin{aligned} & p + \tfrac{p(1-p)}{2} > \tfrac12 \\ & \Rightarrow\ p^2 - 3p + 1 < 0 \\ & \Rightarrow\ p > \tfrac{3 - \sqrt{5}}{2} \approx \mathbf{38.2\%} \end{aligned}`)} />
+      <p class="aside">also 1/φ², where φ is the golden ratio</p>
+      <p>C always beats B</p>
+      <Fragment set:html={M(String.raw`C - B = \tfrac{p(1-p)}{2} > 0`)} />
+    </div>
+    <p>The league makes about 48%, ten points more than going early needs.</p>
+    <p>B and C both give you one try to win the game outright. The difference is what happens when it fails. In B, a miss ends the game. In C, there's still a touchdown to come, so a miss leaves you a way back to overtime. That backup is worth about 12.5 points of win chance.</p>
+
+    <h2>Every path</h2>
+    <p>Real kickers miss, and overtime isn't always a coin flip. With those in, each plan has four ways it can go. Every term in its formula is one of those paths: the chance the path happens times the chance you win from there. If you're ever down 2 after the second touchdown, you go for 2 to force overtime (OT).</p>
+    <div class="worked">
+      <p>let <span set:html={I(String.raw`k`)} /> = chance a kick is good, <span set:html={I(String.raw`o`)} /> = chance you win in overtime</p>
+    </div>
+    <h3>A: kick both</h3>
+    <div class="scroll"><table class="chalk paths"><thead><tr><th>path</th><th>what happens</th><th>chance</th><th>you win</th></tr></thead><tbody>
+      <tr class="live"><td>1</td><td>make kick 1 (down 7) → TD → make kick 2 (tied)</td><td><span set:html={I(String.raw`k \cdot k`)} /></td><td><span set:html={I(String.raw`o`)} /> (OT)</td></tr>
+      <tr class="dim"><td>2</td><td>make kick 1 → TD → miss kick 2 (down 1)</td><td><span set:html={I(String.raw`k(1-k)`)} /></td><td>0</td></tr>
+      <tr class="live"><td>3</td><td>miss kick 1 (down 8) → TD (down 2) → make 2 (tied)</td><td><span set:html={I(String.raw`(1-k)\,p`)} /></td><td><span set:html={I(String.raw`o`)} /> (OT)</td></tr>
+      <tr class="dim"><td>4</td><td>miss kick 1 → TD → miss 2</td><td><span set:html={I(String.raw`(1-k)(1-p)`)} /></td><td>0</td></tr>
+    </tbody></table></div>
+    <div class="worked">
+      <p>⇒ paths 1 and 3 can win</p>
+      <Fragment set:html={M(String.raw`A = \underbrace{k \cdot k \cdot o}_{\text{path 1}} + \underbrace{(1-k)\cdot p \cdot o}_{\text{path 3}}`)} />
+    </div>
+    <h3>B: kick first, go for 2 on the second</h3>
+    <div class="scroll"><table class="chalk paths"><thead><tr><th>path</th><th>what happens</th><th>chance</th><th>you win</th></tr></thead><tbody>
+      <tr class="live"><td>1</td><td>make kick (down 7) → TD (down 1) → make 2</td><td><span set:html={I(String.raw`k \cdot p`)} /></td><td>1</td></tr>
+      <tr class="dim"><td>2</td><td>make kick → TD → miss 2</td><td><span set:html={I(String.raw`k(1-p)`)} /></td><td>0</td></tr>
+      <tr class="live"><td>3</td><td>miss kick (down 8) → TD (down 2) → make 2 (tied)</td><td><span set:html={I(String.raw`(1-k)\,p`)} /></td><td><span set:html={I(String.raw`o`)} /> (OT)</td></tr>
+      <tr class="dim"><td>4</td><td>miss kick → TD → miss 2</td><td><span set:html={I(String.raw`(1-k)(1-p)`)} /></td><td>0</td></tr>
+    </tbody></table></div>
+    <div class="worked">
+      <p>⇒ paths 1 and 3 can win</p>
+      <Fragment set:html={M(String.raw`B = \underbrace{k \cdot p}_{\text{path 1}} + \underbrace{(1-k)\cdot p \cdot o}_{\text{path 3}}`)} />
+    </div>
+    <h3>C: go for 2 on the first</h3>
+    <div class="scroll"><table class="chalk paths"><thead><tr><th>path</th><th>what happens</th><th>chance</th><th>you win</th></tr></thead><tbody>
+      <tr class="live"><td>1</td><td>make 2 (down 6) → TD (tied) → make kick</td><td><span set:html={I(String.raw`p \cdot k`)} /></td><td>1</td></tr>
+      <tr class="live"><td>2</td><td>make 2 → TD (tied) → miss kick (still tied)</td><td><span set:html={I(String.raw`p(1-k)`)} /></td><td><span set:html={I(String.raw`o`)} /> (OT)</td></tr>
+      <tr class="live"><td>3</td><td>miss 2 (down 8) → TD (down 2) → make 2 (tied)</td><td><span set:html={I(String.raw`(1-p)\,p`)} /></td><td><span set:html={I(String.raw`o`)} /> (OT)</td></tr>
+      <tr class="dim"><td>4</td><td>miss 2 → TD → miss 2</td><td><span set:html={I(String.raw`(1-p)(1-p)`)} /></td><td>0</td></tr>
+    </tbody></table></div>
+    <div class="worked">
+      <p>⇒ paths 1, 2 and 3 can all win</p>
+      <Fragment set:html={M(String.raw`C = \underbrace{p \cdot k}_{\text{path 1}} + \underbrace{p\,(1-k)\cdot o}_{\text{path 2}} + \underbrace{(1-p)\cdot p \cdot o}_{\text{path 3}}`)} />
+    </div>
+    <h3>Put them side by side</h3>
+    <p>C's path 1 matches B's path 1, and C's path 2 matches B's path 3. What's left is C's path 3, the backup you get from going early:</p>
+    <div class="worked">
+      <Fragment set:html={M(String.raw`C - B = \underbrace{(1-p)\cdot p \cdot o}_{\text{path 3}} \ \ge 0`)} />
+      <p>⇒ going early is never worse than going late, ∀ <span set:html={I(String.raw`p, k, o`)} /></p>
+      <p>check: put <span set:html={I(String.raw`k = 1`)} /> and <span set:html={I(String.raw`o = 0.5`)} /> back in, and every <span set:html={I(String.raw`(1-k)`)} /> term drops out</p>
+      <Fragment set:html={M(String.raw`A = 0.5 \qquad B = p \qquad C = p + (1-p)\cdot p \cdot 0.5`)} />
+      <p>given <span set:html={I(String.raw`p = 0.48,\ k = 0.94,\ o = 0.5`)} /></p>
+      <Fragment set:html={M(String.raw`\begin{aligned} A &= 0.94^2 \cdot 0.5 + 0.06 \cdot 0.48 \cdot 0.5 \\ &= 0.442 + 0.014 = \mathbf{45.6\%} \\[6pt] B &= 0.94 \cdot 0.48 + 0.06 \cdot 0.48 \cdot 0.5 \\ &= 0.451 + 0.014 = \mathbf{46.6\%} \\[6pt] C &= 0.48 \cdot 0.94 + 0.48 \cdot 0.06 \cdot 0.5 \\ &\quad + 0.52 \cdot 0.48 \cdot 0.5 \\ &= 0.451 + 0.014 + 0.125 = \mathbf{59.0\%} \end{aligned}`)} />
+    </div>
+    <p>Move the sliders to try your own numbers. Drag on the chart to change the 2 point rate.</p>
+    <div id="g2-sim"></div>
+    <script is:inline src="/analysis/go-for-two/chart.js" defer></script>
+
+    <h2>Why it barely matters</h2>
+    <p class="ans">⇒ Only about 1 in 5 teams score again. In the other 4, the choice doesn't change anything.</p>
+    <p>All of that math assumes you score twice. For the choice to matter at all, everything along the top of this tree has to go right:</p>
+    <figure class="gates">
+      <div class="side"><svg viewBox="0 6 780 230" role="img" aria-label="What has to go right. Down 14 with the ball in the fourth quarter: 29% score a touchdown, 71% don't. Then you choose. 58% get the ball back before the other team scores, 42% don't. 38% of those score another touchdown, 62% don't. From there you win 59% of the time if you went for 2, and 46% if you kicked.">
+        <g class="ln">
+          <path d="M40 96 H215 M215 96 H390 M390 96 H565" />
+          <path class="go" d="M565 96 L662 56" /><path d="M565 96 L662 136" />
+          <path class="no" d="M40 96 L118 182 M215 96 L293 182 M390 96 L468 182" />
+        </g>
+        <g class="pc"><text x="127" y="86">29%</text><text x="302" y="86">58%</text><text x="477" y="86">38%</text></g>
+        <g class="pn"><text x="92" y="136">71%</text><text x="267" y="136">42%</text><text x="442" y="136">62%</text></g>
+        <g class="nd">
+          <circle cx="40" cy="96" r="5" /><circle class="you" cx="215" cy="96" r="7" /><circle cx="390" cy="96" r="5" /><circle cx="565" cy="96" r="5" />
+          <text x="14" y="28" class="s">down 14</text><text x="14" y="48" class="s">with the ball</text>
+          <text x="215" y="28">touchdown</text><text x="215" y="48" class="q">kick or go for 2?</text>
+          <text x="390" y="28">you stop them,</text><text x="390" y="48">ball back</text>
+          <text x="555" y="28">touchdown</text><text x="555" y="48">again</text>
+        </g>
+        <g class="end">
+          <text x="118" y="204">no touchdown</text>
+          <text x="293" y="204">they score first, or</text><text x="293" y="223">the clock runs out</text>
+          <text x="468" y="204">no touchdown</text>
+        </g>
+        <g class="win"><text class="go" x="670" y="52">went for 2</text><text class="go b" x="670" y="74">⇒ win 59%</text><text x="670" y="134">kicked</text><text class="b" x="670" y="156">⇒ win 46%</text></g>
+      </svg></div>
+      <figcaption>Fourth quarters since 1999. The last step is the math from above. Each percent only counts the teams that made it past the step before.</figcaption>
+    </figure>
+    <div class="worked">
+      <p>multiply along the top</p>
+      <Fragment set:html={M(String.raw`\begin{aligned} \text{go} &= 0.29 \cdot 0.58 \cdot 0.38 \cdot 0.59 = \mathbf{3.8\%} \\ \text{kick} &= 0.29 \cdot 0.58 \cdot 0.38 \cdot 0.46 = \mathbf{2.9\%} \end{aligned}`)} />
+      <p>⇒ from down 14 with the ball, coming back this way works 3 or 4 times in 100, whichever you pick</p>
+    </div>
+    <details class="whole">
+      <summary>The query behind the tree</summary>
+<textarea class="sql-cell">
+-- Everything that has to go right, starting down 14 with the ball
+-- in the 4th quarter. Each step only counts the teams that made the one before.
+WITH drives AS (
+  SELECT
+    p.game_id,
+    p.drive,
+    p.posteam,
+    arg_min(p.score_differential, p.play_id) AS margin,
+    bool_or(p.touchdown = 1 AND p.td_team = p.posteam) AS scored
+  FROM nfl.plays p
+  JOIN nfl.games g USING (game_id)
+  WHERE p.qtr = 4
+    AND p.play_type IN ('run', 'pass', 'punt', 'field_goal')
+    AND g.game_date &lt;= DATE '2026-12-16'
+  GROUP BY p.game_id, p.drive, p.posteam
+),
+-- Every touchdown that made it an 8 point game: the moment you choose
+chances AS (
+  SELECT
+    d.game_id,
+    d.play_id,
+    d.posteam
+  FROM nfl.decisions d
+  JOIN nfl.games g USING (game_id)
+  WHERE d.situation = 'after_touchdown'
+    AND d.score_differential = -8
+    AND d.qtr = 4
+    AND g.game_date &lt;= DATE '2026-12-16'
+),
+-- What came first after that: a score, or your own offense back out there?
+after AS (
+  SELECT
+    c.game_id,
+    c.play_id,
+    min(p.play_id) FILTER (WHERE p.posteam = c.posteam
+      AND p.play_type IN ('run', 'pass', 'punt', 'field_goal')) AS ball,
+    min(p.play_id) FILTER (WHERE p.touchdown = 1
+      OR p.field_goal_result = 'made' OR p.safety = 1) AS score,
+    arg_min(p.touchdown = 1 AND p.td_team = c.posteam, p.play_id)
+      FILTER (WHERE p.touchdown = 1
+      OR p.field_goal_result = 'made' OR p.safety = 1) AS my_td
+  FROM chances c
+  LEFT JOIN nfl.plays p
+    ON p.game_id = c.game_id
+   AND p.play_id > c.play_id
+  GROUP BY c.game_id, c.play_id
+),
+steps AS (
+  SELECT
+    coalesce(my_td, false) AS again,
+    -- a touchdown by your defense counts as a stop too
+    coalesce(my_td, false) OR coalesce(ball &lt;= coalesce(score, ball), false) AS stopped
+  FROM after
+)
+SELECT '1. Score a touchdown on a drive down 14' AS step,
+  count(*) AS teams,
+  count(*) FILTER (WHERE scored) AS made_it,
+  round(100 * made_it / teams)::int || '%' AS chance
+FROM drives
+WHERE margin = -14
+UNION ALL
+SELECT '2. Get the ball back before they score',
+  count(*),
+  count(*) FILTER (WHERE stopped),
+  round(100 * count(*) FILTER (WHERE stopped) / count(*))::int || '%'
+FROM steps
+UNION ALL
+SELECT '3. Score another touchdown',
+  count(*) FILTER (WHERE stopped),
+  count(*) FILTER (WHERE again),
+  round(100 * count(*) FILTER (WHERE again) / count(*) FILTER (WHERE stopped))::int || '%'
+FROM steps
+ORDER BY step
+</textarea>
+    </details>
+    <h3>From the moment you choose</h3>
+    <p>By then you already have the first touchdown, so drop the first step. Here is every team since 1999 that scored a fourth quarter touchdown to trail by 8, walked down to the ones that scored next:</p>
+    <div class="scroll"><table class="chalk walk">
+      <thead><tr><th></th><th>kicked</th><th>went for 2</th><th>all</th></tr></thead>
+      <tbody>
+        <tr><td>Scored to trail by 8</td><td>402</td><td>50</td><td>452</td></tr>
+        <tr class="dim"><td>✗ Nobody scored again</td><td>174</td><td>26</td><td>200</td></tr>
+        <tr class="dim"><td>✗ The other team scored first</td><td>131</td><td>13</td><td>144</td></tr>
+        <tr class="dim"><td>✗ Something else first (own field goal, safety)</td><td>6</td><td>2</td><td>8</td></tr>
+        <tr class="hot"><td>✓ Same team scored a touchdown next</td><td>91</td><td>9</td><td>100</td></tr>
+        <tr><td>Then won</td><td>42</td><td>5</td><td></td></tr>
+      </tbody>
+    </table></div>
+    <p>Of the 352 teams that didn't score next, 5 won, whatever they chose. That's where the 11% and 14% come from:</p>
+    <div class="worked">
+      <p>let <span set:html={I(String.raw`s`)} /> = chance you score the next touchdown, <span set:html={I(String.raw`w`)} /> = chance you win if you do</p>
+      <p>given <span set:html={I(String.raw`s = \tfrac{100}{452} = 0.221`)} />, and <span set:html={I(String.raw`\tfrac{5}{352} = 0.014`)} /> the other times</p>
+      <Fragment set:html={M(String.raw`P(\text{win}) = s \cdot w + (1 - s) \cdot 0.014`)} />
+      <Fragment set:html={M(String.raw`\begin{aligned} \text{kick} &= 0.221 \cdot 0.456 + 0.011 = \mathbf{11.2\%} \\ \text{go} &= 0.221 \cdot 0.590 + 0.011 = \mathbf{14.1\%} \end{aligned}`)} />
+      <p>⇒ worth 3 points, or about 1 game in 34</p>
+    </div>
+    <p>With 8 minutes or less left it's smaller still, about 9% against 11%, because fewer teams get to score again.</p>
+    <p>It is free, though. When you don't score again you were losing anyway, so going for 2 costs nothing. That's why it's right and why it doesn't matter much, both at once.</p>
+
+    <h3>What would matter more</h3>
+    <p>Getting the ball back and scoring. If a team could raise its chance of scoring next from 22% to 29%, that would be worth as much as this whole decision. It raises the question of whether the kickoff, the timeouts or the defense after this touchdown deserve the attention the 2 point try gets.</p>
+
+    <h2>Coaches believe in it anyway</h2>
+    <p class="ans">⇒ From 2002 to 2017, none of them went for 2 here. Since 2023, it's 20 of 35.</p>
+    <p>That's with 8 minutes or less left, roughly the last two possessions. It went from something nobody did to what most teams do in about eight years.</p>
+    <div id="g2-trend"></div>
+<textarea class="sql-cell" id="g2-trend-sql" data-autorun>
+-- Down 14, scored a touchdown with 8 minutes or less left to trail by 8: kick or go for 2?
+SELECT
+  d.season,
+  count(*) FILTER (WHERE d.choice = 'go_for_2') AS went_for_2,
+  count(*) FILTER (WHERE d.choice = 'kick') AS kicked
+FROM nfl.decisions d
+JOIN nfl.games g USING (game_id)
+WHERE d.situation = 'after_touchdown'
+  AND d.score_differential = -8
+  AND d.qtr = 4
+  AND d.game_seconds_remaining &lt;= 8 * 60
+  AND g.game_date &lt;= DATE '2026-12-16'
+GROUP BY d.season
+ORDER BY d.season
+</textarea>
+    <p>They're following the math, because the results can't tell them yet:</p>
+    <ul>
+      <li><b>Kicking lands right on the math.</b> 91 teams kicked and then scored again, and 46% of them won. The math says 46%.</li>
+      <li><b>Going for 2 is too early to call.</b> Only 9 teams have gone for 2 and then scored again. 5 won, but 2 of those missed both tries and won on a late field goal, which isn't the plan working.</li>
+      <li><b>In the full count, there's no edge to see.</b> Teams that kicked won 12% of the time and teams that went for 2 won 10%. With only 50 tries, that gap is well within chance.</li>
+    </ul>
+    <p>A 3 point edge in a spot this rare will take decades of games to show up. So the coaches are right to believe in it. It just isn't why they win or lose.</p>
+    <p>The query behind the count is below. It reads every scoring play since 1999, so the first run takes a while. Change <code>15 * 60</code> to <code>8 * 60</code> to see only the last 8 minutes. Both queries stop at December 16, 2026 so they match the text.</p>
+<textarea class="sql-cell">
+-- Every time a team scored a 4th quarter touchdown to trail by 8,
+-- walked down to the games where this post's assumption held:
+-- the same team scored the next touchdown before anyone else scored.
+WITH first_td AS (
+  SELECT
+    d.game_id,
+    d.play_id,
+    d.posteam,
+    d.choice,
+    CASE WHEN d.posteam = h.franchise
+         THEN g.home_score > g.away_score
+         ELSE g.away_score > g.home_score END AS won
+  FROM nfl.decisions d
+  JOIN nfl.games g USING (game_id)
+  -- games keeps old team codes (SD, OAK, STL); plays use today's (LAC, LV, LA)
+  JOIN nfl.teams h ON h.team = g.home_team
+  WHERE d.situation = 'after_touchdown'
+    AND d.score_differential = -8
+    AND d.qtr = 4
+    AND d.game_seconds_remaining &lt;= 15 * 60  -- try 8 * 60 for the last 8 minutes
+    AND g.game_date &lt;= DATE '2026-12-16'
+),
+-- The first score after the try, if any
+next_score AS (
+  SELECT
+    f.game_id,
+    f.play_id,
+    arg_min(
+      CASE WHEN p.touchdown = 1 AND p.td_team = f.posteam THEN 'Same team scored a touchdown next'
+           WHEN p.touchdown = 1 OR (p.field_goal_result = 'made' AND p.posteam &lt;> f.posteam)
+             THEN 'The other team scored first'
+           ELSE 'Something else first (own field goal, safety)' END,
+      p.play_id) AS what
+  FROM first_td f
+  JOIN nfl.plays p
+    ON p.game_id = f.game_id
+   AND p.play_id > f.play_id
+   AND (p.touchdown = 1 OR p.field_goal_result = 'made' OR p.safety = 1)
+  GROUP BY f.game_id, f.play_id
+),
+steps AS (
+  SELECT
+    f.choice,
+    f.won,
+    coalesce(n.what, 'Nobody scored again') AS what
+  FROM first_td f
+  LEFT JOIN next_score n USING (game_id, play_id)
+)
+SELECT
+  what AS "What happened next",
+  count(*) FILTER (WHERE choice = 'kick') AS "Kicked",
+  count(*) FILTER (WHERE choice = 'go_for_2') AS "Went for 2",
+  count(*) AS "All",
+  round(100 * count(*) / sum(count(*)) OVER ())::int || '%' AS "Share",
+  count(*) FILTER (WHERE won) AS "Won"
+FROM steps
+GROUP BY what
+ORDER BY count(*) DESC
+</textarea>
+
+<SqlCells />
+<script is:inline type="module" src="/analysis/go-for-two/trend.js"></script>
+
+<style is:global>
+  /* An answer, in red chalk */
+  .prose .ans { color: var(--color-answer); font-style: italic; font-size: 19px; line-height: 1.45; }
+  .prose .ans.big { font-size: 26px; font-weight: 500; line-height: 1.3; }
+
+  /* 100 teams */
+  .hundred { margin: 28px 0 32px; }
+  .hundred .dots { display: grid; grid-template-columns: repeat(20, 1fr); gap: 8px; }
+  .hundred i { display: block; aspect-ratio: 1; border-radius: 50%; }
+  .hundred .swing { background: var(--color-answer); }
+  .hundred .win { background: var(--color-ink); }
+  .hundred .lose { box-shadow: inset 0 0 0 1.5px #6a6a64; }
+  .prose .hundred ul { list-style: none; padding: 0; margin-top: 18px; display: flex; flex-wrap: wrap; gap: 4px 28px; font-size: 16px; }
+  .prose .hundred li { margin: 0; display: flex; align-items: center; gap: 7px; }
+  .hundred li i { width: 13px; }
+  @media (max-width: 640px) { .hundred .dots { grid-template-columns: repeat(10, 1fr); max-width: 300px; } .prose .hundred ul { flex-direction: column; } }
+
+  /* Tables written on the board */
+  .scroll { overflow-x: auto; }
+  .chalk { width: 100%; border-collapse: collapse; font-size: 16px; font-variant-numeric: tabular-nums; }
+  .chalk th { font-weight: 400; font-size: 14px; color: var(--color-press); text-align: right; padding: 6px 10px; border-bottom: 1px solid rgb(236 236 230 / 0.35); }
+  .chalk td { text-align: right; padding: 6px 10px; }
+  .chalk th:first-child, .chalk td:first-child { text-align: left; padding-left: 0; }
+  .chalk .hot td { color: var(--color-ink); font-weight: 600; }
+  .chalk .dim td { color: var(--color-muted); }
+  .paths { font-size: 15px; }
+  .paths th:nth-child(2), .paths td:nth-child(2) { text-align: left; }
+  .paths td:nth-child(n+3) { white-space: nowrap; }
+  .paths .live td { color: var(--color-ink); }
+
+  /* What has to go right: a tree on its side */
+  .gates { margin: 24px 0 28px; }
+  .gates .side { overflow-x: auto; scrollbar-color: #4a4d4b transparent; scrollbar-width: thin; }
+  .gates svg { width: 100%; height: auto; display: block; font-family: Rubik, sans-serif; }
+  .gates path { stroke: var(--color-ink); stroke-width: 1.8; fill: none; stroke-linecap: round; }
+  .gates path.no { stroke: #6a6a64; stroke-width: 1.4; stroke-dasharray: 5 5; }
+  .gates path.go { stroke: var(--color-answer); }
+  .gates circle { fill: var(--color-ink); }
+  .gates circle.you { fill: var(--color-press); }
+  .gates text { fill: var(--color-ink); font-size: 17px; text-anchor: middle; }
+  .gates text.s, .gates .win text { text-anchor: start; }
+  .gates text.q { fill: var(--color-press); }
+  .gates .pc text { font-size: 19px; font-weight: 600; }
+  .gates .pn text { fill: var(--color-muted); font-size: 15px; text-anchor: start; }
+  .gates .end text { fill: var(--color-muted); font-style: italic; font-size: 15px; }
+  .gates .win .b { font-weight: 600; }
+  .gates .win .go { fill: var(--color-answer); }
+  @media (max-width: 640px) { .gates svg { width: 680px; } }
+  .whole summary { cursor: pointer; color: var(--color-muted); font-size: 15px; margin: 8px 0; }
+  .whole summary:hover { color: var(--color-press); }
+  .whole > * + * { margin-top: 14px; }
+  @media (max-width: 640px) { .chalk { font-size: 14px; } .chalk th { font-size: 12px; } .chalk th, .chalk td { padding: 5px 6px; } .worked .katex-display { font-size: .85em; margin-left: 4px; } .worked { padding-left: 14px; } }
+</style>

@@ -112,4 +112,4 @@ function setup(area) {
   if (area.hasAttribute("data-autorun")) go();
 }
 
-document.querySelectorAll("textarea.sql-cell").forEach(setup);
+document.querySelectorAll("textarea.sql-cell").forEach((area) => { if (!area.closest(".sqlc")) setup(area); }); // (once each, even if this file runs again)

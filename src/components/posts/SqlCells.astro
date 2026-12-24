@@ -1,0 +1,50 @@
+---
+// Turns every <textarea class="sql-cell"> in a post into a live SQL cell (public/sql/cell.js). Goes after the last one.
+---
+<script is:inline>
+  // Fit the preset SQL to the cell width before the cells start: long lines wrap instead of scrolling sideways.
+  // Comments carry on in a new "--" line; code breaks after a comma or before an operator, never inside quotes.
+  (function () {
+    const W = 76;
+    const inStr = (t, i) => (t.slice(0, i).match(/'/g) || []).length % 2 === 1;
+    function fit(line) {
+      if (line.length <= W) return [line];
+      const ind = line.match(/^\s*/)[0];
+      if (line.trim().startsWith("--")) {
+        const words = line.trim().slice(2).trim().split(" ");
+        const out = [];
+        let cur = ind + "--";
+        for (const w of words) {
+          if ((cur + " " + w).length > W && cur.length > ind.length + 2) { out.push(cur); cur = ind + "--"; }
+          cur += " " + w;
+        }
+        out.push(cur);
+        return out;
+      }
+      // a comment at the end of a long line moves to its own line above
+      const at = line.indexOf(" -- ");
+      if (at > 0 && !inStr(line, at)) return [...fit(ind + line.slice(at).trim()), ...fit(line.slice(0, at).replace(/\s+$/, ""))];
+      let cut = -1;
+      for (let i = W; i > ind.length + 8; i--) {
+        const ch = line.slice(i - 1, i + 1);
+        if ((ch === ", " || ch === " A" || ch === " *" || ch === " /" || ch === " +") && !inStr(line, i)) { cut = line[i - 1] === "," ? i : i - 1; break; }
+      }
+      if (cut < 0) return [line];
+      return [line.slice(0, cut).replace(/\s+$/, ""), ...fit(ind + "    " + line.slice(cut).trim())];
+    }
+    document.querySelectorAll("textarea.sql-cell").forEach((t) => { t.value = t.value.split("\n").flatMap(fit).join("\n"); });
+  })();
+</script>
+<script type="module" src="/sql/cell.js"></script>
+<script is:inline>
+  // Grow each code box to fit its lines, so there's no inner scrollbar.
+  (function () {
+    const fitH = () => document.querySelectorAll(".sqlc textarea").forEach((t) => { t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; });
+    const start = () => {
+      setTimeout(fitH, 300);
+      document.addEventListener("toggle", fitH, true); // (a cell folded away has no size until it's opened)
+      document.addEventListener("input", (e) => { if (e.target.matches(".sqlc textarea")) fitH(); });
+    };
+    if (document.readyState === "complete") start(); else window.addEventListener("load", start); // (a post opened from the TV arrives after the page has loaded)
+  })();
+</script>

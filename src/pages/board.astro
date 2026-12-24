@@ -5,12 +5,12 @@ import BoardList from "../components/BoardList.astro";
 import { board, type BoardNode } from "../data/board";
 import { hasPage } from "../data/site";
 
-// the go for 2 post is linked once it has a page (on the dev server it already does)
-const GO = "/analysis/go-for-two/";
-const link = (nodes: BoardNode[]): BoardNode[] => nodes.map((n) => (hasPage(GO) && n.n.startsWith("Down 14") ? { ...n, href: GO, c: undefined } : { ...n, c: n.c && link(n.c) }));
+// a post is only linked once it has a page
+const link = (nodes: BoardNode[]): BoardNode[] => nodes.map((n) => ({ ...n, href: n.href && hasPage(n.href) ? n.href : undefined, c: n.c && link(n.c) }));
 const nodes = link(board);
 const has = (n: BoardNode): boolean => !!n.href || !!n.c?.some(has);
-const opened = (list: BoardNode[]): object[] => list.map((n) => ({ ...n, c: n.c && opened(n.c), open: n.c?.some(has) ? 1 : 0 }));
+// (a linked question shows its answer)
+const opened = (list: BoardNode[]): object[] => list.map((n) => ({ ...n, c: n.c && opened(n.c), open: n.c && (n.href || n.c.some(has)) ? 1 : 0 }));
 ---
 <Base title="The board" description="Every sports question I've chased, or plan to.">
   <section class="board">

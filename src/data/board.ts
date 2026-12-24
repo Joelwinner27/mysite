@@ -1,5 +1,5 @@
 // The board on the home page: every question, sorted by sport and topic.
-// n = the label, c = children, href = the post it opens (only finished posts get one),
+// n = the label, c = children, href = the post it opens (ignored until the post has a page: hasPage in site.ts),
 // a = an answer (drawn in red with ⇒). Labels ending in "?" are questions (drawn in yellow).
 export interface BoardNode {
   n: string;
@@ -30,7 +30,7 @@ export const board: BoardNode[] = [
         n: "Analytics",
         c: [
           { n: "Expected points", c: [{ n: "3.5 points a step, in a toy game", a: true }] },
-          { n: "Down 14, go for 2?", c: [{ n: "yes, but you'll probably still lose", a: true }] },
+          { n: "Down 14, go for 2?", href: "/analysis/go-for-two/", c: [{ n: "yes, but you'll probably still lose", a: true }] },
         ],
       },
     ],

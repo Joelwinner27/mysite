@@ -7,24 +7,24 @@ const sqlBox = document.getElementById("g2-trend-sql");
 
 const css = `
 #g2-trend { margin: 1.5rem 0 0.5rem; position: relative; }
-#g2-trend .legend { display: flex; gap: 16px; font-family: var(--font-mono); font-size: .75rem; line-height: 1rem; text-transform: uppercase; color: var(--color-ink-soft); margin-bottom: 8px; }
-#g2-trend .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; }
+#g2-trend .legend { display: flex; gap: 16px; font-size: 14px; line-height: 1.3; color: var(--color-ink-soft); margin-bottom: 8px; }
+#g2-trend .legend i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
 #g2-trend svg { display: block; width: 100%; height: auto; overflow: visible; }
-#g2-trend svg text { font-family: var(--font-mono); font-size: 11px; fill: var(--color-muted); }
-#g2-trend .note { fill: var(--color-ink); }
+#g2-trend svg text { font-family: Rubik, sans-serif; font-size: 12px; fill: var(--color-muted); }
+#g2-trend svg .note { fill: var(--color-ink); }
 #g2-trend .grid { stroke: var(--color-rule-light); stroke-width: 1; }
 #g2-trend .hit { fill: transparent; cursor: default; }
 #g2-trend .hit:hover + g rect, #g2-trend g.on rect { opacity: .75; }
-#g2-trend .tip { position: absolute; pointer-events: none; background: var(--color-ink); color: var(--color-paper); font-family: var(--font-mono); font-size: .75rem; line-height: 1rem; padding: 4px 8px; white-space: nowrap; transform: translate(-50%, -100%); opacity: 0; transition: opacity 200ms var(--ease-base); }
+#g2-trend .tip { position: absolute; pointer-events: none; background: var(--color-ink); color: #161817; border-radius: 6px; font-size: 13px; line-height: 1.3; padding: 4px 9px; white-space: nowrap; transform: translate(-50%, -100%); opacity: 0; transition: opacity 200ms var(--ease-base); }
 #g2-trend .sk { height: 220px; background: var(--color-paper-dark); animation: g2pulse 1.4s var(--ease-base) infinite; }
-#g2-trend .err { color: var(--color-press); font-family: var(--font-mono); font-size: .75rem; }
+#g2-trend .err { color: var(--color-press); font-size: 14px; }
 @keyframes g2pulse { 50% { opacity: .5; } }
 @media (prefers-reduced-motion: reduce) { #g2-trend .sk { animation: none; } }
 `;
 document.head.append(Object.assign(document.createElement("style"), { textContent: css }));
 
-const RED = "var(--color-press)";
-const KICK = "var(--color-rule)";
+const RED = "var(--color-answer)";
+const KICK = "#5e5e58";
 
 function draw(rows) {
   const W = 680, H = 220, L = 28, B = 24, T = 18;
