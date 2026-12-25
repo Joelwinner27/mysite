@@ -1,16 +1,27 @@
 {
  "league": "nfl",
  "season": 2026,
- "updated": "2026-12-24T06:03:08-0500",
+ "updated": "2026-12-25T06:02:08-0500",
  "through": {
   "stype": 2,
   "week": 15
  },
- "games": 224,
- "hfa": 1.07,
- "sigma": 11.67,
- "sse": 25995.9,
+ "games": 225,
+ "hfa": 1.08,
+ "sigma": 11.64,
+ "sse": 26012.8,
  "fit_sample": [
+  {
+   "home": "PHI",
+   "away": "HOU",
+   "hs": 13,
+   "as_": 17,
+   "neutral": false,
+   "rh": -8.2,
+   "ra": 0.7,
+   "pred": -7.8,
+   "actual": -4
+  },
   {
    "home": "KC",
    "away": "NE",
@@ -19,7 +30,7 @@
    "neutral": false,
    "rh": 6.5,
    "ra": 3.5,
-   "pred": 4.0,
+   "pred": 4.1,
    "actual": -3
   },
   {
@@ -30,7 +41,7 @@
    "neutral": false,
    "rh": 5.3,
    "ra": 5.6,
-   "pred": 0.7,
+   "pred": 0.8,
    "actual": -3
   },
   {
@@ -39,8 +50,8 @@
    "hs": 30,
    "as_": 23,
    "neutral": false,
-   "rh": 3.5,
-   "ra": -2.7,
+   "rh": 3.6,
+   "ra": -2.6,
    "pred": 7.3,
    "actual": 7
   },
@@ -63,19 +74,8 @@
    "neutral": false,
    "rh": -10.2,
    "ra": -2.5,
-   "pred": -6.7,
+   "pred": -6.6,
    "actual": -21
-  },
-  {
-   "home": "HOU",
-   "away": "JAX",
-   "hs": 10,
-   "as_": 16,
-   "neutral": false,
-   "rh": 1.0,
-   "ra": 8.9,
-   "pred": -6.9,
-   "actual": -6
   }
  ],
  "ratings": [
@@ -83,61 +83,61 @@
    "rank": 1,
    "abbr": "SF",
    "name": "49ers",
-   "rating": 9.42,
+   "rating": 9.43,
    "change": 0,
    "record": "13-1",
-   "sos": -1.0,
-   "sos_rank": 26
+   "sos": -0.98,
+   "sos_rank": 24
   },
   {
    "rank": 2,
    "abbr": "BUF",
    "name": "Bills",
-   "rating": 9.1,
+   "rating": 9.08,
    "change": 1,
    "record": "12-2",
-   "sos": 0.89,
+   "sos": 0.87,
    "sos_rank": 10
   },
   {
    "rank": 3,
    "abbr": "JAX",
    "name": "Jaguars",
-   "rating": 8.93,
+   "rating": 8.9,
    "change": -1,
    "record": "10-4",
-   "sos": -1.44,
+   "sos": -1.47,
    "sos_rank": 29
   },
   {
    "rank": 4,
    "abbr": "CHI",
    "name": "Bears",
-   "rating": 7.38,
+   "rating": 7.4,
    "change": 2,
    "record": "11-3",
-   "sos": 1.17,
+   "sos": 1.19,
    "sos_rank": 8
   },
   {
    "rank": 5,
    "abbr": "SEA",
    "name": "Seahawks",
-   "rating": 6.81,
+   "rating": 6.84,
    "change": -1,
    "record": "9-5",
-   "sos": -0.68,
-   "sos_rank": 18
+   "sos": -0.65,
+   "sos_rank": 19
   },
   {
    "rank": 6,
    "abbr": "KC",
    "name": "Chiefs",
-   "rating": 6.48,
+   "rating": 6.49,
    "change": -1,
    "record": "9-5",
    "sos": -0.74,
-   "sos_rank": 21
+   "sos_rank": 22
   },
   {
    "rank": 7,
@@ -163,10 +163,10 @@
    "rank": 9,
    "abbr": "LAR",
    "name": "Rams",
-   "rating": 3.55,
+   "rating": 3.57,
    "change": 2,
    "record": "8-6",
-   "sos": -0.59,
+   "sos": -0.56,
    "sos_rank": 16
   },
   {
@@ -176,14 +176,14 @@
    "rating": 3.51,
    "change": 2,
    "record": "8-6",
-   "sos": 2.87,
+   "sos": 2.86,
    "sos_rank": 2
   },
   {
    "rank": 11,
    "abbr": "DEN",
    "name": "Broncos",
-   "rating": 3.43,
+   "rating": 3.44,
    "change": -1,
    "record": "11-3",
    "sos": 0.57,
@@ -193,11 +193,11 @@
    "rank": 12,
    "abbr": "CIN",
    "name": "Bengals",
-   "rating": 3.33,
+   "rating": 3.31,
    "change": -5,
    "record": "9-5",
-   "sos": -1.1,
-   "sos_rank": 27
+   "sos": -1.13,
+   "sos_rank": 26
   },
   {
    "rank": 13,
@@ -206,38 +206,38 @@
    "rating": 3.05,
    "change": 0,
    "record": "8-6",
-   "sos": 1.4,
+   "sos": 1.41,
    "sos_rank": 5
   },
   {
    "rank": 14,
    "abbr": "CAR",
    "name": "Panthers",
-   "rating": 2.29,
+   "rating": 2.31,
    "change": 3,
    "record": "8-6",
-   "sos": 0.01,
+   "sos": 0.02,
    "sos_rank": 14
   },
   {
    "rank": 15,
-   "abbr": "HOU",
-   "name": "Texans",
-   "rating": 1.01,
-   "change": 0,
-   "record": "5-9",
-   "sos": -0.91,
-   "sos_rank": 24
+   "abbr": "PIT",
+   "name": "Steelers",
+   "rating": 0.73,
+   "change": -1,
+   "record": "8-5-1",
+   "sos": -0.62,
+   "sos_rank": 17
   },
   {
    "rank": 16,
-   "abbr": "PIT",
-   "name": "Steelers",
-   "rating": 0.74,
-   "change": -2,
-   "record": "8-5-1",
-   "sos": -0.61,
-   "sos_rank": 17
+   "abbr": "HOU",
+   "name": "Texans",
+   "rating": 0.72,
+   "change": -1,
+   "record": "6-9",
+   "sos": -1.41,
+   "sos_rank": 28
   },
   {
    "rank": 17,
@@ -253,10 +253,10 @@
    "rank": 18,
    "abbr": "CLE",
    "name": "Browns",
-   "rating": -1.84,
+   "rating": -1.87,
    "change": 0,
    "record": "8-6",
-   "sos": -0.99,
+   "sos": -1.02,
    "sos_rank": 25
   },
   {
@@ -273,30 +273,30 @@
    "rank": 20,
    "abbr": "NYG",
    "name": "Giants",
-   "rating": -2.56,
+   "rating": -2.55,
    "change": 0,
    "record": "8-5-1",
    "sos": -1.4,
-   "sos_rank": 28
+   "sos_rank": 27
   },
   {
    "rank": 21,
    "abbr": "DAL",
    "name": "Cowboys",
-   "rating": -2.66,
+   "rating": -2.63,
    "change": -2,
    "record": "5-9",
-   "sos": -2.09,
+   "sos": -2.07,
    "sos_rank": 31
   },
   {
    "rank": 22,
    "abbr": "WSH",
    "name": "Commanders",
-   "rating": -3.65,
+   "rating": -3.63,
    "change": -1,
    "record": "6-7-1",
-   "sos": -2.15,
+   "sos": -2.12,
    "sos_rank": 32
   },
   {
@@ -333,51 +333,51 @@
    "rank": 26,
    "abbr": "BAL",
    "name": "Ravens",
-   "rating": -4.63,
+   "rating": -4.65,
    "change": -1,
    "record": "4-9-1",
-   "sos": -0.7,
-   "sos_rank": 19
+   "sos": -0.73,
+   "sos_rank": 21
   },
   {
    "rank": 27,
    "abbr": "IND",
    "name": "Colts",
-   "rating": -6.53,
+   "rating": -6.55,
    "change": 0,
    "record": "4-10",
-   "sos": -1.68,
+   "sos": -1.7,
    "sos_rank": 30
   },
   {
    "rank": 28,
    "abbr": "LAC",
    "name": "Chargers",
-   "rating": -7.19,
+   "rating": -7.21,
    "change": 0,
    "record": "2-12",
-   "sos": 1.24,
+   "sos": 1.22,
    "sos_rank": 7
   },
   {
    "rank": 29,
-   "abbr": "TEN",
-   "name": "Titans",
-   "rating": -8.25,
-   "change": 1,
-   "record": "3-11",
-   "sos": -0.83,
-   "sos_rank": 23
+   "abbr": "PHI",
+   "name": "Eagles",
+   "rating": -8.2,
+   "change": 2,
+   "record": "4-11",
+   "sos": -0.64,
+   "sos_rank": 18
   },
   {
    "rank": 30,
-   "abbr": "PHI",
-   "name": "Eagles",
-   "rating": -8.48,
-   "change": 1,
-   "record": "4-10",
-   "sos": -0.75,
-   "sos_rank": 22
+   "abbr": "TEN",
+   "name": "Titans",
+   "rating": -8.26,
+   "change": 0,
+   "record": "3-11",
+   "sos": -0.83,
+   "sos_rank": 23
   },
   {
    "rank": 31,
@@ -393,28 +393,14 @@
    "rank": 32,
    "abbr": "ARI",
    "name": "Cardinals",
-   "rating": -10.24,
+   "rating": -10.21,
    "change": 0,
    "record": "4-10",
-   "sos": 1.33,
+   "sos": 1.36,
    "sos_rank": 6
   }
  ],
  "upcoming": [
-  {
-   "id": "401873140",
-   "date": "2026-12-25T01:15Z",
-   "week": 16,
-   "stype": 2,
-   "neutral": false,
-   "home": "PHI",
-   "away": "HOU",
-   "home_name": "Eagles",
-   "away_name": "Texans",
-   "model": 8.4,
-   "home_wp": 0.235,
-   "vegas": 7.0
-  },
   {
    "id": "401873141",
    "date": "2026-12-25T18:00Z",
@@ -426,7 +412,7 @@
    "home_name": "Bears",
    "away_name": "Packers",
    "model": -5.4,
-   "home_wp": 0.678,
+   "home_wp": 0.68,
    "vegas": -3.5
   },
   {
@@ -440,7 +426,7 @@
    "home_name": "Broncos",
    "away_name": "Bills",
    "model": 4.6,
-   "home_wp": 0.347,
+   "home_wp": 0.348,
    "vegas": 3.0
   },
   {
@@ -454,7 +440,7 @@
    "home_name": "Seahawks",
    "away_name": "Rams",
    "model": -4.3,
-   "home_wp": 0.645,
+   "home_wp": 0.646,
    "vegas": -3.5
   },
   {
@@ -495,8 +481,8 @@
    "away": "TB",
    "home_name": "Falcons",
    "away_name": "Buccaneers",
-   "model": 3.1,
-   "home_wp": 0.396,
+   "model": 3.0,
+   "home_wp": 0.397,
    "vegas": 3.0
   },
   {
@@ -510,7 +496,7 @@
    "home_name": "Dolphins",
    "away_name": "Chargers",
    "model": 0.2,
-   "home_wp": 0.492,
+   "home_wp": 0.493,
    "vegas": 4.5
   },
   {
@@ -552,7 +538,7 @@
    "home_name": "Steelers",
    "away_name": "Panthers",
    "model": 0.5,
-   "home_wp": 0.484,
+   "home_wp": 0.483,
    "vegas": 3.0
   },
   {
@@ -579,8 +565,8 @@
    "away": "TEN",
    "home_name": "Raiders",
    "away_name": "Titans",
-   "model": -5.1,
-   "home_wp": 0.67,
+   "model": -5.2,
+   "home_wp": 0.671,
    "vegas": -3.0
   },
   {
@@ -608,7 +594,7 @@
    "home_name": "Cowboys",
    "away_name": "Jaguars",
    "model": 10.5,
-   "home_wp": 0.184,
+   "home_wp": 0.185,
    "vegas": 3.5
   },
   {
@@ -621,8 +607,8 @@
    "away": "NYG",
    "home_name": "Lions",
    "away_name": "Giants",
-   "model": -9.2,
-   "home_wp": 0.786,
+   "model": -9.3,
+   "home_wp": 0.787,
    "vegas": -6.0
   },
   {
@@ -636,7 +622,7 @@
    "home_name": "Bengals",
    "away_name": "Ravens",
    "model": -9.0,
-   "home_wp": 0.78,
+   "home_wp": 0.781,
    "vegas": -7.0
   },
   {
@@ -664,7 +650,7 @@
    "home_name": "Chargers",
    "away_name": "Chiefs",
    "model": 12.6,
-   "home_wp": 0.14,
+   "home_wp": 0.139,
    "vegas": 7.5
   },
   {
@@ -678,7 +664,7 @@
    "home_name": "Falcons",
    "away_name": "Saints",
    "model": -0.7,
-   "home_wp": 0.524,
+   "home_wp": 0.525,
    "vegas": -1.5
   },
   {
@@ -692,7 +678,7 @@
    "home_name": "Browns",
    "away_name": "Colts",
    "model": -5.8,
-   "home_wp": 0.689,
+   "home_wp": 0.69,
    "vegas": -6.0
   },
   {
@@ -706,7 +692,7 @@
    "home_name": "Cowboys",
    "away_name": "Giants",
    "model": -1.0,
-   "home_wp": 0.533,
+   "home_wp": 0.534,
    "vegas": -2.5
   },
   {
@@ -762,7 +748,7 @@
    "home_name": "Buccaneers",
    "away_name": "Rams",
    "model": 2.8,
-   "home_wp": 0.407,
+   "home_wp": 0.406,
    "vegas": 4.5
   },
   {
@@ -776,7 +762,7 @@
    "home_name": "Panthers",
    "away_name": "Seahawks",
    "model": 3.5,
-   "home_wp": 0.384,
+   "home_wp": 0.383,
    "vegas": 3.5
   },
   {
@@ -789,8 +775,8 @@
    "away": "LV",
    "home_name": "Cardinals",
    "away_name": "Raiders",
-   "model": 5.0,
-   "home_wp": 0.334,
+   "model": 4.9,
+   "home_wp": 0.335,
    "vegas": 3.0
   },
   {
@@ -803,8 +789,8 @@
    "away": "DET",
    "home_name": "Bears",
    "away_name": "Lions",
-   "model": -2.8,
-   "home_wp": 0.596,
+   "model": -2.9,
+   "home_wp": 0.597,
    "vegas": -3.5
   },
   {
@@ -817,8 +803,8 @@
    "away": "PHI",
    "home_name": "49ers",
    "away_name": "Eagles",
-   "model": -19.0,
-   "home_wp": 0.948,
+   "model": -18.7,
+   "home_wp": 0.946,
    "vegas": -16.5
   },
   {
@@ -831,8 +817,8 @@
    "away": "DEN",
    "home_name": "Patriots",
    "away_name": "Broncos",
-   "model": -1.1,
-   "home_wp": 0.539,
+   "model": -1.2,
+   "home_wp": 0.54,
    "vegas": 3.5
   },
   {
@@ -845,8 +831,8 @@
    "away": "HOU",
    "home_name": "Packers",
    "away_name": "Texans",
-   "model": -3.1,
-   "home_wp": 0.605,
+   "model": -3.4,
+   "home_wp": 0.615,
    "vegas": -4.5
   }
  ],
