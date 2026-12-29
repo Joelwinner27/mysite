@@ -1,8 +1,8 @@
 {
  "league": "cfb",
  "season": 2026,
- "updated": "2026-12-27T06:05:10-0500",
- "games": 927,
+ "updated": "2026-12-29T06:02:10-0500",
+ "games": 929,
  "fbs_teams": 138,
  "hfa": 3.21,
  "sigma": 14.85,
@@ -19,9 +19,9 @@
    "out": false,
    "reach": {
     "qf": 1.0,
-    "sf": 0.8508,
-    "final": 0.5913,
-    "title": 0.4145
+    "sf": 0.8488,
+    "final": 0.5929,
+    "title": 0.4173
    }
   },
   {
@@ -29,16 +29,16 @@
    "abbr": "UTAH",
    "name": "Utes",
    "school": "Utah",
-   "rating": 22.5,
+   "rating": 22.7,
    "nat_rank": 7,
    "record": "13-0",
    "bye": true,
    "out": false,
    "reach": {
     "qf": 1.0,
-    "sf": 0.4332,
-    "final": 0.1697,
-    "title": 0.0506
+    "sf": 0.4456,
+    "final": 0.1771,
+    "title": 0.0536
    }
   },
   {
@@ -46,16 +46,16 @@
    "abbr": "ND",
    "name": "Notre Dame",
    "school": "Notre Dame",
-   "rating": 29.2,
+   "rating": 29.1,
    "nat_rank": 2,
    "record": "11-1",
    "bye": true,
    "out": false,
    "reach": {
     "qf": 1.0,
-    "sf": 0.7522,
-    "final": 0.4803,
-    "title": 0.2213
+    "sf": 0.7501,
+    "final": 0.4801,
+    "title": 0.2208
    }
   },
   {
@@ -63,16 +63,16 @@
    "abbr": "WAKE",
    "name": "Wake Forest",
    "school": "Wake Forest",
-   "rating": 27.5,
+   "rating": 27.2,
    "nat_rank": 3,
    "record": "12-1",
    "bye": true,
    "out": false,
    "reach": {
     "qf": 1.0,
-    "sf": 0.5579,
-    "final": 0.2156,
-    "title": 0.1156
+    "sf": 0.5498,
+    "final": 0.2092,
+    "title": 0.1115
    }
   },
   {
@@ -87,9 +87,9 @@
    "out": false,
    "reach": {
     "qf": 1.0,
-    "sf": 0.4421,
-    "final": 0.1484,
-    "title": 0.0712
+    "sf": 0.4502,
+    "final": 0.1517,
+    "title": 0.0735
    }
   },
   {
@@ -114,16 +114,16 @@
    "abbr": "MIA",
    "name": "Miami",
    "school": "Miami",
-   "rating": 25.0,
+   "rating": 24.7,
    "nat_rank": 5,
    "record": "12-2",
    "bye": false,
    "out": false,
    "reach": {
     "qf": 1.0,
-    "sf": 0.5668,
-    "final": 0.2576,
-    "title": 0.0917
+    "sf": 0.5544,
+    "final": 0.2487,
+    "title": 0.087
    }
   },
   {
@@ -131,16 +131,16 @@
    "abbr": "BYU",
    "name": "Cougars",
    "school": "BYU",
-   "rating": 18.7,
+   "rating": 18.8,
    "nat_rank": 13,
    "record": "11-2",
    "bye": false,
    "out": false,
    "reach": {
     "qf": 1.0,
-    "sf": 0.1492,
-    "final": 0.0446,
-    "title": 0.014
+    "sf": 0.1512,
+    "final": 0.0462,
+    "title": 0.0148
    }
   },
   {
@@ -165,7 +165,7 @@
    "abbr": "TTU",
    "name": "Texas Tech",
    "school": "Texas Tech",
-   "rating": 17.7,
+   "rating": 17.8,
    "nat_rank": 16,
    "record": "11-3",
    "bye": false,
@@ -189,9 +189,9 @@
    "out": false,
    "reach": {
     "qf": 1.0,
-    "sf": 0.2478,
-    "final": 0.0924,
-    "title": 0.021
+    "sf": 0.2499,
+    "final": 0.0941,
+    "title": 0.0215
    }
   },
   {
@@ -199,7 +199,7 @@
    "abbr": "BOIS",
    "name": "Boise State",
    "school": "Boise State",
-   "rating": 5.7,
+   "rating": 5.8,
    "nat_rank": 49,
    "record": "11-3",
    "bye": false,
@@ -221,8 +221,8 @@
     "site": "BYU",
     "hi": "BYU",
     "lo": "IU",
-    "model_margin": 3.2,
-    "p": 0.586,
+    "model_margin": 3.3,
+    "p": 0.589,
     "vegas": null,
     "score": {
      "BYU": 31,
@@ -238,7 +238,7 @@
     "hi": "TEX",
     "lo": "BOIS",
     "model_margin": 22.8,
-    "p": 0.938,
+    "p": 0.937,
     "vegas": null,
     "score": {
      "TEX": 44,
@@ -254,7 +254,7 @@
     "hi": "TENN",
     "lo": "IOWA",
     "model_margin": 4.8,
-    "p": 0.628,
+    "p": 0.627,
     "vegas": null,
     "score": {
      "TENN": 24,
@@ -269,8 +269,8 @@
     "site": "Miami",
     "hi": "MIA",
     "lo": "TTU",
-    "model_margin": 10.5,
-    "p": 0.761,
+    "model_margin": 10.1,
+    "p": 0.752,
     "vegas": null,
     "score": {
      "MIA": 35,
@@ -287,8 +287,8 @@
     "site": null,
     "hi": "UGA",
     "lo": "BYU",
-    "model_margin": 15.4,
-    "p": 0.851,
+    "model_margin": 15.3,
+    "p": 0.849,
     "vegas": -17.5,
     "seed": 1,
     "team": "UGA",
@@ -297,7 +297,7 @@
      "IU"
     ],
     "fav": "UGA",
-    "fav_p": 0.851
+    "fav_p": 0.849
    },
    {
     "date": "2027-01-02T01:00Z",
@@ -306,8 +306,8 @@
     "site": null,
     "hi": "WAKE",
     "lo": "TEX",
-    "model_margin": 2.2,
-    "p": 0.558,
+    "model_margin": 1.9,
+    "p": 0.55,
     "vegas": 3.0,
     "seed": 4,
     "team": "WAKE",
@@ -316,7 +316,7 @@
      "BOIS"
     ],
     "fav": "WAKE",
-    "fav_p": 0.558
+    "fav_p": 0.55
    },
    {
     "date": "2027-01-01T17:00Z",
@@ -325,8 +325,8 @@
     "site": null,
     "hi": "ND",
     "lo": "IOWA",
-    "model_margin": 10.1,
-    "p": 0.752,
+    "model_margin": 10.0,
+    "p": 0.75,
     "vegas": -10.0,
     "seed": 3,
     "team": "ND",
@@ -335,7 +335,7 @@
      "IOWA"
     ],
     "fav": "ND",
-    "fav_p": 0.752
+    "fav_p": 0.75
    },
    {
     "date": "2026-12-31T00:30Z",
@@ -344,8 +344,8 @@
     "site": null,
     "hi": "UTAH",
     "lo": "MIA",
-    "model_margin": -2.5,
-    "p": 0.433,
+    "model_margin": -2.0,
+    "p": 0.446,
     "vegas": 1.5,
     "seed": 2,
     "team": "UTAH",
@@ -354,7 +354,7 @@
      "TTU"
     ],
     "fav": "MIA",
-    "fav_p": 0.567
+    "fav_p": 0.554
    }
   ],
   "semis": [
@@ -368,7 +368,7 @@
      4
     ],
     "fav": "UGA",
-    "fav_p": 0.591
+    "fav_p": 0.593
    },
    {
     "date": "2027-01-16T00:30Z",
@@ -389,7 +389,7 @@
    "bowl": "",
    "site": null,
    "fav": "UGA",
-   "fav_p": 0.415
+   "fav_p": 0.417
   }
  }
 }
