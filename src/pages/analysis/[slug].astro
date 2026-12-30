@@ -5,10 +5,14 @@ import "katex/dist/katex.min.css";
 import { formatDate, hasPage, readingTime } from "../../data/site";
 import { trailTo } from "../../data/board";
 import FirstTouchdown from "../../components/posts/FirstTouchdown.astro";
+import FootballStates from "../../components/posts/FootballStates.astro";
+import Dust from "../../components/Dust.astro";
 import GoForTwo from "../../components/posts/GoForTwo.astro";
 
 // Posts whose body is a component (typed math, figures) instead of the markdown file.
-const bodies: Record<string, typeof FirstTouchdown> = { "first-touchdown": FirstTouchdown, "go-for-two": GoForTwo };
+const bodies: Record<string, typeof FirstTouchdown> = { "first-touchdown": FirstTouchdown, "go-for-two": GoForTwo, "football-states": FootballStates };
+// Posts worked across the whole board instead of down a reading column.
+const wide = new Set(["football-states"]);
 
 // Only finished posts are built; the rest forward to the home page (netlify.toml).
 export async function getStaticPaths() {
@@ -24,7 +28,8 @@ const trail = trailTo(`/analysis/${post.id}/`) ?? [sport];
 const parent = trail.at(-2);
 ---
 <Base title={title} description={summary} image={`/og/analysis/${post.id}.png`}>
-  <article class="post">
+  {wide.has(post.id) && <Dust />}
+  <article class:list={["post", wide.has(post.id) && "wide"]}>
     <a class="back" href="/board/">← back to the board</a>
     <nav aria-label="Where this sits on the board" class="trail">
       {trail.map((p, i) => (
@@ -61,6 +66,9 @@ const parent = trail.at(-2);
 
 <style is:global>
   .post { max-width: 720px; margin: 0 auto; padding: 8px 24px 32px; }
+  .post.wide { max-width: 1160px; padding-inline: 32px; }
+  .post.wide .t { width: max-content; max-width: 100%; font-size: 44px; transform: rotate(-0.8deg); filter: url(#dust); }
+  .post.wide .prose { margin-top: 34px; }
   .back { display: inline-block; color: var(--color-muted); font-size: 14px; border-bottom: 1px solid var(--color-rule-light); padding-bottom: 2px; transition: color 300ms var(--ease-base), border-color 300ms var(--ease-base); }
   .back:hover { color: var(--color-press); border-color: var(--color-press); }
   .trail { margin-top: 16px; font-size: 14px; color: var(--color-muted); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -73,5 +81,5 @@ const parent = trail.at(-2);
   .ending .mini { margin-top: 12px; font-size: 15px; line-height: 2; color: var(--color-ink); }
   .ending .mini span { color: var(--color-muted); }
   .how { margin-top: 32px; display: grid; grid-template-columns: 72px 1fr; gap: 8px 16px; font-size: 14px; color: var(--color-muted); }
-  @media (max-width: 640px) { .post .t { font-size: 30px; } }
+  @media (max-width: 640px) { .post .t, .post.wide .t { font-size: 30px; } .post.wide { padding-inline: 20px; } }
 </style>

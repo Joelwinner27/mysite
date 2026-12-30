@@ -18,7 +18,7 @@ export const site = {
 // What the site builds while it is rebuilt as the chalkboard. Anything else is left out of the build and its
 // old link forwards to the home page (netlify.toml). Add an id here to bring it back.
 export const shown = {
-  analysis: ["first-touchdown", "go-for-two"],
+  analysis: ["first-touchdown", "go-for-two", "football-states"],
   projects: ["pi-scoreboard"],
 };
 // Does this post have a page right now? Links to a post check this first. (The ratings page is always there.)

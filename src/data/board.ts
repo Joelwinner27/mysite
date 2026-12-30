@@ -29,7 +29,7 @@ export const board: BoardNode[] = [
       {
         n: "Analytics",
         c: [
-          { n: "Expected points", c: [{ n: "3.5 points a step, in a toy game", a: true }] },
+          { n: "Expected points", href: "/analysis/football-states/", c: [{ n: "3.5 points a step, in a toy game", a: true }] },
           { n: "Down 14, go for 2?", href: "/analysis/go-for-two/", c: [{ n: "yes, but you'll probably still lose", a: true }] },
         ],
       },
