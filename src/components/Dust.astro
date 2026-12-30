@@ -1,0 +1,12 @@
+---
+// The chalk filters, once per page: #dust for strokes and big titles, #chalked (lighter) for math.
+---
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="dust" x="-5%" y="-10%" width="110%" height="120%">
+  <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4" result="w" /><feDisplacementMap in="SourceGraphic" in2="w" scale="3.4" result="m" />
+  <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="9" result="n" /><feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -4.4 3.3" result="g" />
+  <feComposite in="m" in2="g" operator="in" />
+</filter><filter id="chalked" x="-3%" y="-12%" width="106%" height="124%">
+  <feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="7" result="w" /><feDisplacementMap in="SourceGraphic" in2="w" scale="1.5" result="m" />
+  <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3" result="n" /><feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.6 2.75" result="g" />
+  <feComposite in="m" in2="g" operator="in" />
+</filter></svg>

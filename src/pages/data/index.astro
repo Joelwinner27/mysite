@@ -1,6 +1,7 @@
 ---
 import Base from "../../layouts/Base.astro";
-import PageHeader from "../../components/PageHeader.astro";
+import Dust from "../../components/Dust.astro";
+import { arrow, stroke } from "../../lib/chalk";
 
 // The database lives as Parquet files on Hugging Face; DuckDB runs in the visitor's browser
 // and reads only the parts of the files a query needs. Built by pipeline/ in this repo.
@@ -10,84 +11,84 @@ const DUCKDB_WASM = "1.33.1-dev57.0";
 
 const examples = [
   {
-    label: "Fourth down, then and now",
+    label: "Do teams go for it on 4th and short?",
     sql: `-- How often teams go for it on 4th and 1 or 2 near midfield
-select season,
-       count(*) as fourth_downs,
-       round(100 * avg((choice = 'go')::int), 1) as went_for_it_pct,
-       round(100 * avg(succeeded::int) filter (where choice = 'go'), 1) as converted_pct
-from nfl.decisions
-where situation = 'fourth_down'
-  and ydstogo <= 2
-  and yardline_100 between 40 and 60
-group by season
-order by season`,
+SELECT season,
+       count(*) AS fourth_downs,
+       round(100 * avg((choice = 'go')::int), 1) AS went_for_it_pct,
+       round(100 * avg(succeeded::int) FILTER (WHERE choice = 'go'), 1) AS converted_pct
+FROM nfl.decisions
+WHERE situation = 'fourth_down'
+  AND ydstogo <= 2
+  AND yardline_100 BETWEEN 40 AND 60
+GROUP BY season
+ORDER BY season`,
   },
   {
-    label: "Best QBs on 3rd and long",
+    label: "Who's best on 3rd and long?",
     sql: `-- EPA per dropback on 3rd and 7 or more, since 2015 (min 150 dropbacks)
-select passer,
-       count(*) as dropbacks,
-       round(avg(epa), 3) as epa_per_dropback,
-       round(100 * avg(first_down::int), 1) as converted_pct
-from nfl.plays
-where season >= 2015
-  and down = 3 and ydstogo >= 7
-  and is_pass and passer is not null
-group by passer
-having count(*) >= 150
-order by epa_per_dropback desc
-limit 15`,
+SELECT passer,
+       count(*) AS dropbacks,
+       round(avg(epa), 3) AS epa_per_dropback,
+       round(100 * avg(first_down::int), 1) AS converted_pct
+FROM nfl.plays
+WHERE season >= 2015
+  AND down = 3 AND ydstogo >= 7
+  AND is_pass AND passer IS NOT NULL
+GROUP BY passer
+HAVING count(*) >= 150
+ORDER BY epa_per_dropback DESC
+LIMIT 15`,
   },
   {
     label: "Has home field shrunk?",
     sql: `-- Average home margin by season (neutral sites left out)
-select season,
-       count(*) as games,
-       round(avg(result), 2) as avg_home_margin,
-       round(100 * avg((result > 0)::int), 1) as home_win_pct
-from nfl.games
-where game_type = 'REG' and not neutral_site and result is not null
-group by season
-order by season`,
+SELECT season,
+       count(*) AS games,
+       round(avg(result), 2) AS avg_home_margin,
+       round(100 * avg((result > 0)::int), 1) AS home_win_pct
+FROM nfl.games
+WHERE game_type = 'REG' AND NOT neutral_site AND result IS NOT NULL
+GROUP BY season
+ORDER BY season`,
   },
   {
-    label: "Super Bowl champs, by the numbers",
+    label: "Where did each champ rank?",
     sql: `-- Where each champion ranked in the regular season
-select season, team,
-       wins || '-' || losses as record,
+SELECT season, team,
+       wins || '-' || losses AS record,
        rating_rank,
        net_epa_per_play,
        turnover_margin
-from nfl.team_seasons
-where playoff_result = 'Won Super Bowl'
-order by season desc`,
+FROM nfl.team_seasons
+WHERE playoff_result = 'Won Super Bowl'
+ORDER BY season DESC`,
   },
   {
-    label: "The ratings model vs. Vegas",
+    label: "Would the ratings have beaten Vegas?",
     sql: `-- How the site's power ratings would have done, every season (week 4 on)
-select season,
-       count(*) as games,
-       round(100 * avg(correct_pick::int), 1) as picked_winner_pct,
-       round(100 * avg(beat_spread::int), 1) as beat_spread_pct,
-       round(avg(abs(error)), 2) as model_avg_miss,
-       round(avg(abs(actual_margin - spread_line)), 2) as vegas_avg_miss
-from nfl.predictions
-group by season
-order by season`,
+SELECT season,
+       count(*) AS games,
+       round(100 * avg(correct_pick::int), 1) AS picked_winner_pct,
+       round(100 * avg(beat_spread::int), 1) AS beat_spread_pct,
+       round(avg(abs(error)), 2) AS model_avg_miss,
+       round(avg(abs(actual_margin - spread_line)), 2) AS vegas_avg_miss
+FROM nfl.predictions
+GROUP BY season
+ORDER BY season`,
   },
   {
-    label: "Going for two down 14",
+    label: "Down 14, how many go for 2?",
     sql: `-- After scoring a touchdown to trail by 8 (down 14 before the TD), did they go for 2?
-select season,
-       count(*) as tries,
-       round(100 * avg((choice = 'go_for_2')::int), 1) as went_for_2_pct
-from nfl.decisions
-where situation = 'after_touchdown'
-  and score_differential = -8
-  and qtr = 4
-group by season
-order by season`,
+SELECT season,
+       count(*) AS tries,
+       round(100 * avg((choice = 'go_for_2')::int), 1) AS went_for_2_pct
+FROM nfl.decisions
+WHERE situation = 'after_touchdown'
+  AND score_differential = -8
+  AND qtr = 4
+GROUP BY season
+ORDER BY season`,
   },
 ];
 ---
@@ -95,23 +96,19 @@ order by season`,
   title="Data Room"
   description="Query 28 seasons of NFL data with SQL, right in your browser: every play since 1999, game results, betting lines, fourth down decisions and power ratings. Free, no sign up."
 >
-  <PageHeader
-    kicker="Data room · NFL 1999 to now"
-    title="Ask the database yourself"
-    intro="Every play, game and fourth down decision since 1999, plus this site's power ratings. Write SQL below and it runs right in your browser, no sign up. Updated each morning in season."
-  />
-
-  <div class="mx-auto max-w-6xl px-6 pb-24" id="room" data-base={BASE} data-wasm={DUCKDB_WASM}>
-    <div class="status kicker" id="status" role="status" aria-live="polite">
-      <span class="dot" aria-hidden="true"></span><span id="status-text">Starting the database engine. About 7 MB, once.</span>
-    </div>
+  <Dust />
+  <div id="room" data-base={BASE} data-wasm={DUCKDB_WASM}>
+    <h1>Data room</h1>
+    <p class="lead">Write SQL and it runs in your browser.</p>
+    <p class="status" id="status" role="status" aria-live="polite"><span id="status-text">Starting the database engine. About 7 MB, once.</span></p>
 
     <div class="cols">
       <section aria-labelledby="q-h">
-        <h2 class="sec" id="q-h">Your query</h2>
-        <p class="kicker sec-k">Try one</p>
-        <div class="chips" id="examples">
-          {examples.map((e, i) => <button type="button" data-ex={i}>{e.label}</button>)}
+        <h2 class="say" id="q-h">Ask it something</h2>
+        <div class="asks" id="examples">
+          {examples.map((e, i) => (
+            <button type="button" data-ex={i} aria-pressed={i === 0 ? "true" : "false"}><span>{e.label}<svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path d={stroke(0, 4, 100, 3, i + 3, 1.6)} /></svg></span></button>
+          ))}
         </div>
 
         <label for="sql" class="sr-only">SQL query</label>
@@ -121,14 +118,11 @@ order by season`,
           <button type="button" class="run" id="run" disabled>
             <span id="run-label">Run query</span>
           </button>
-          <span class="kicker hint">Ctrl or ⌘ + Enter</span>
+          <span class="hint">Ctrl or ⌘ + Enter</span>
           <span class="spacer"></span>
-          <button type="button" class="ghost kicker" id="share" disabled>Copy link</button>
-          <button type="button" class="ghost kicker" id="csv" disabled>Download CSV</button>
+          <button type="button" class="ghost" id="share" disabled>Copy link</button>
+          <button type="button" class="ghost" id="csv" disabled>Download CSV</button>
         </div>
-        <p class="dialect">
-          Queries use <a href="https://duckdb.org/docs/stable/sql/introduction">DuckDB SQL</a>.
-        </p>
 
         <div id="out" class="out" aria-live="polite">
           <div class="empty">
@@ -142,19 +136,26 @@ order by season`,
       </section>
 
       <aside aria-labelledby="t-h">
-        <h2 class="sec" id="t-h">The tables</h2>
-        <p class="kicker sec-k" id="t-sub">Click a name to add it</p>
-        <div id="tables">
-          {Array.from({ length: 6 }).map(() => <div class="sk" aria-hidden="true"></div>)}
+        <h2 class="say" id="t-h">What's in it</h2>
+        <p class="note"><svg viewBox="0 0 60 34" aria-hidden="true"><path d={arrow(54, 8, 6, 20, 0.25)} /></svg>Click a name to add it<br />to your query. + for its columns</p>
+        <div id="tables"><p class="wait">Loading the tables</p></div>
+        <label class="raw-toggle"><input type="checkbox" id="show-raw" /> Show the raw files too</label>
+
+        <div class="dont">
+          <h2 class="say">What it doesn't have</h2>
+          <p>– Anything before 1999</p>
+          <p class="i1">– Weekly rosters before 2002</p>
+          <p class="i1">– Injuries before 2009</p>
+          <p class="i1">– Snap counts before 2012</p>
+          <p>– College football</p>
         </div>
-        <label class="raw-toggle kicker"><input type="checkbox" id="show-raw" /> Show raw tables</label>
-        <p class="credit">
-          Data from <a href="https://github.com/nflverse/nflverse-data">nflverse</a> (CC BY 4.0). Files on
-          <a href={`https://huggingface.co/datasets/${DATASET}`}>Hugging Face</a>. How it's built:
-          <a href="https://github.com/Joelwinner27/mysite/blob/main/pipeline/BUILD-LOG.md">the build log</a>.
-        </p>
       </aside>
     </div>
+
+    <p class="foot">
+      Data from <a href="https://github.com/nflverse/nflverse-data">nflverse</a> (CC BY 4.0). Files on <a href={`https://huggingface.co/datasets/${DATASET}`}>Hugging Face</a>.
+      Queries use <a href="https://duckdb.org/docs/stable/sql/introduction">DuckDB SQL</a>. How it's built: <a href="https://github.com/Joelwinner27/mysite/blob/main/pipeline/BUILD-LOG.md">the build log</a>.
+    </p>
   </div>
 </Base>
 
@@ -204,11 +205,12 @@ order by season`,
       return false;
     }
   };
-  fromHash();
+  const mark = (i: number) => document.querySelectorAll<HTMLElement>("#examples [data-ex]").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.ex) === i)));
+  if (fromHash()) mark(-1);
+  sqlBox.addEventListener("input", () => mark(examples.findIndex((x) => x.sql === sqlBox.value)));
 
   // ── Starting DuckDB and pointing it at the files ─────────────────────────
   async function boot() {
-    const t0 = performance.now();
     const duckdb: any = await import(/* @vite-ignore */ `https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@${WASM}/+esm`);
     const bundle = await duckdb.selectBundle(duckdb.getJsDelivrBundles());
     const workerUrl = URL.createObjectURL(new Blob([`importScripts("${bundle.mainWorker}");`], { type: "text/javascript" }));
@@ -226,7 +228,7 @@ order by season`,
     renderTables();
 
     const updated = new Date(catalog.generated).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-    setStatus(`Ready · data updated ${updated} · started in ${((performance.now() - t0) / 1000).toFixed(1)}s`, "ok");
+    setStatus(`Updated ${updated}. New data every morning in season.`, "ok");
     runBtn.disabled = false;
     shareBtn.disabled = false;
   }
@@ -243,7 +245,7 @@ order by season`,
     for (const t of items) {
       const d = document.createElement("details");
       d.className = "tbl";
-      d.innerHTML = `<summary><button type="button" class="ins name" data-ins="${t.id}">${t.id}</button><span class="rows kicker">${fmtRows(t.rows)} rows</span></summary>
+      d.innerHTML = `<summary><button type="button" class="ins name" data-ins="${t.id}">${t.id}</button><span class="rows">${fmtRows(t.rows)} row${t.rows === 1 ? "" : "s"}</span></summary>
         <p class="desc"></p><ul class="col-list"></ul>`;
       (d.querySelector(".desc") as HTMLElement).textContent = t.description;
       const ul = d.querySelector(".col-list")!;
@@ -270,6 +272,7 @@ order by season`,
     if (!b) return;
     e.preventDefault(); // don't toggle the <details> when the name itself is clicked
     insert(b.dataset.ins!);
+    mark(-1);
   });
 
   function insert(text: string) {
@@ -440,6 +443,7 @@ order by season`,
     const b = (e.target as HTMLElement).closest<HTMLElement>("[data-ex]");
     if (!b) return;
     sqlBox.value = examples[Number(b.dataset.ex)].sql;
+    mark(Number(b.dataset.ex));
     run();
   });
   // Small results are already in hand. Bigger ones are written by DuckDB itself, which is far
@@ -496,29 +500,25 @@ order by season`,
   /* Global so it reaches the results table and table list, which are built by script.
      Every rule is scoped under #room, and this CSS only ships with this page.
      Chalk: the code sits on a card darker than the board, results are written on the board. */
-  #room .status { display: flex; align-items: center; gap: .5rem; color: var(--color-muted); padding: .75rem 0; border-bottom: 1px solid var(--color-rule-light); margin-bottom: 2rem; }
-  #room .status .dot { width: .5rem; height: .5rem; border-radius: 9999px; background: var(--color-rule); }
-  #room .status[data-state="busy"] .dot { animation: pulse 1.2s var(--ease-base) infinite; }
-  #room .status[data-state="ok"] .dot { background: var(--color-live); }
+  #room { max-width: 1160px; margin: 0 auto; padding: 28px 32px 40px; font-size: 17px; line-height: 1.55; color: var(--color-ink); }
+  #room h1 { width: max-content; font-size: 44px; line-height: 1.15; font-weight: 600; transform: rotate(-0.8deg); filter: url(#dust); }
+  #room .lead { margin: 10px 0 0; font-size: 19px; color: var(--color-ink-soft); }
+  #room .status { margin: 2px 0 0; font-size: 15px; color: var(--color-muted); }
   #room .status[data-state="err"] { color: var(--color-answer); }
-  #room .status[data-state="err"] .dot { background: var(--color-answer); }
   @keyframes pulse { 50% { opacity: .25; } }
 
-  #room .cols { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 3rem; align-items: start; }
-  @media (max-width: 900px) { #room .cols { grid-template-columns: minmax(0, 1fr); } }
-  #room .sec { font-weight: 600; font-size: 1.375rem; line-height: 2rem; color: var(--color-ink); }
-  #room .sec::after { content: ""; display: block; width: 56px; height: 2px; margin-top: 6px; background: var(--color-ink); border-radius: 2px; opacity: .7; }
-  #room .sec-k { color: var(--color-muted); margin: .5rem 0 .75rem; }
+  #room .cols { display: grid; grid-template-columns: minmax(0, 736px) 320px; justify-content: space-between; gap: 0 40px; align-items: start; margin-top: 38px; }
+  #room .say { font-size: 21px; font-weight: 400; line-height: 1.5; color: var(--color-press); }
+  #room :is(.asks, .note) svg { overflow: visible; filter: url(#dust); }
+  #room :is(.asks, .note) path { fill: none; stroke: var(--color-ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 
-  #room .chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
-  #room .chips button, #room .ghost {
-    font-family: var(--font-sans); font-size: .8125rem; line-height: 1.25rem;
-    border: 1px solid var(--color-rule); border-radius: 999px; background: none; color: var(--color-ink-soft); padding: .25rem .75rem; cursor: pointer;
-    transition: background-color 300ms var(--ease-base), color 300ms var(--ease-base), border-color 300ms var(--ease-base), transform 300ms var(--ease-base);
-  }
-  #room .chips button:hover, #room .ghost:hover:not(:disabled) { border-color: var(--color-press); color: var(--color-press); }
-  #room .chips button:active, #room .ghost:active:not(:disabled), #room .run:active:not(:disabled) { transform: translateY(1px); }
-  #room .ghost:disabled { opacity: .4; cursor: not-allowed; }
+  /* questions to start from: the one in the box is white and underlined */
+  #room .asks { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 32px; margin: 6px 0 22px; }
+  #room .asks button { cursor: pointer; text-align: left; color: var(--color-muted); transition: color 300ms var(--ease-base); }
+  #room .asks span { position: relative; display: inline-block; padding-bottom: 4px; }
+  #room .asks svg { position: absolute; left: 0; bottom: -1px; width: 100%; height: 7px; opacity: 0; }
+  #room .asks [aria-pressed="true"] { color: var(--color-ink); } #room .asks [aria-pressed="true"] svg { opacity: 1; }
+  #room .asks button:hover { color: var(--color-press); }
 
   #room textarea {
     display: block; width: 100%; resize: vertical; min-height: 12rem;
@@ -531,12 +531,9 @@ order by season`,
   #room textarea::selection { background: #e9e9e4; color: #161817; }
   #room textarea:focus-visible { outline: 2px solid var(--color-press); outline-offset: 2px; }
 
-  #room .bar-row { display: flex; align-items: center; gap: .75rem; margin: .75rem 0 .75rem; flex-wrap: wrap; }
+  #room .bar-row { display: flex; align-items: center; gap: 8px 22px; margin: 14px 0 28px; flex-wrap: wrap; }
   #room .spacer { flex: 1; }
-  #room .hint { color: var(--color-muted); }
-  #room .dialect { font-size: .875rem; line-height: 1.25rem; color: var(--color-muted); max-width: 42rem; margin-bottom: 2rem; text-wrap: pretty; }
-  #room .dialect a { color: var(--color-ink); text-decoration: underline; text-decoration-color: var(--color-muted); text-underline-offset: 3px; transition: color 300ms var(--ease-base); }
-  #room .dialect a:hover { color: var(--color-press); }
+  #room .hint { font-size: 14px; color: var(--color-muted); }
   #room .run {
     font-family: var(--font-sans); font-weight: 500; font-size: 1rem; line-height: 1.5rem;
     background: var(--color-ink); color: var(--color-paper-light); border: 1px solid var(--color-ink); border-radius: 999px; padding: .375rem 1.125rem; cursor: pointer;
@@ -545,11 +542,16 @@ order by season`,
   #room .run:hover:not(:disabled) { background: var(--color-press); border-color: var(--color-press); }
   #room .run:disabled { opacity: .45; cursor: progress; }
   #room .run.stop { background: var(--color-answer); border-color: var(--color-answer); }
+  #room .ghost { font-size: 16px; color: var(--color-ink-soft); border-bottom: 1.5px dashed var(--color-rule); cursor: pointer; transition: color 300ms var(--ease-base), border-color 300ms var(--ease-base); }
+  #room .ghost:hover:not(:disabled) { color: var(--color-press); border-color: var(--color-press); }
+  #room .ghost:disabled { opacity: .4; cursor: not-allowed; }
+  #room .run:active:not(:disabled), #room .ghost:active:not(:disabled) { transform: translateY(1px); }
 
+  #room .out { font-size: 1rem; line-height: 1.5rem; } /* its own size, not the page's */
   #room .out { border: 1.5px dashed rgb(236 236 230 / .3); border-radius: 10px; padding: 12px 14px; min-height: 12rem; }
   #room .empty { padding: 1.5rem .5rem; max-width: 34rem; }
   #room .empty .headline { color: var(--color-press); }
-  #room .empty code, #room .credit code { font-family: var(--font-mono); font-size: .9em; background: rgb(255 255 255 / .06); color: var(--color-ink); padding: 1px 5px; border-radius: 3px; }
+  #room .empty code { font-family: var(--font-mono); font-size: .9em; background: rgb(255 255 255 / .06); color: var(--color-ink); padding: 1px 5px; border-radius: 3px; }
   #room .meta { color: var(--color-muted); margin-bottom: .5rem; }
   #room .scroll { overflow: auto; max-height: 36rem; scrollbar-color: #4a4d4b transparent; scrollbar-width: thin; }
   #room .rt { width: 100%; border-collapse: collapse; font-size: .9375rem; line-height: 1.375rem; }
@@ -566,26 +568,41 @@ order by season`,
   #room .sk { height: 2rem; margin-bottom: .5rem; border-radius: 6px; background: var(--color-paper-dark); animation: pulse 1.4s var(--ease-base) infinite; }
   #room .sk-table .sk { height: 1.5rem; margin-bottom: .25rem; }
 
-  #room aside .tbl { border-bottom: 1px solid var(--color-rule-light); padding: .5rem 0; }
-  #room aside .tbl summary { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; cursor: pointer; list-style: none; }
+  /* everything here starts on one of two edges: 0 (headings, + and boxes) or 20px (names and text) */
+  #room .note { position: relative; margin: 6px 0 0 20px; font-size: 15px; line-height: 1.4; font-style: italic; color: var(--color-answer); transform: rotate(-1.4deg); }
+  #room .note svg { position: absolute; left: -46px; top: 8px; width: 38px; } #room .note path { stroke: var(--color-answer); }
+  #room .wait { margin-top: 14px; color: var(--color-muted); }
+  #room #tables { margin-top: 14px; }
+  #room aside .tbl summary { display: flex; align-items: baseline; gap: 10px; line-height: 1.75; cursor: pointer; list-style: none; }
   #room aside .tbl summary::-webkit-details-marker { display: none; }
-  #room aside .tbl summary::before { content: "+"; color: var(--color-muted); width: .75rem; }
+  #room aside .tbl summary::before { content: "+"; width: 10px; color: var(--color-muted); }
   #room aside .tbl[open] summary::before { content: "−"; }
-  #room aside .ins { font: inherit; background: none; border: 0; padding: 0; cursor: pointer; color: var(--color-ink); text-align: left; transition: color 300ms var(--ease-base); }
+  #room aside .tbl summary:hover::before { color: var(--color-press); }
+  #room aside .ins { cursor: pointer; color: var(--color-ink); text-align: left; transition: color 300ms var(--ease-base); }
   #room aside .ins:hover { color: var(--color-press); }
-  #room aside .name { font-weight: 500; flex: 1; }
-  #room aside .rows { color: var(--color-muted); }
-  #room aside .desc { font-size: .875rem; line-height: 1.25rem; color: var(--color-ink-soft); margin: .5rem 0; }
-  #room aside .col-list { font-size: .8125rem; line-height: 1.125rem; max-height: 20rem; overflow: auto; scrollbar-color: #4a4d4b transparent; scrollbar-width: thin; }
-  #room aside .col-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .5rem; padding: .25rem 0; border-top: 1px dashed var(--color-rule-light); }
-  #room aside .col-list .col { font-family: var(--font-mono); }
+  #room aside .name { flex: 1; font-size: 16px; font-weight: 500; }
+  #room aside .rows { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 14px; color: var(--color-muted); }
+  #room aside .desc { margin: 2px 0 8px 20px; font-size: 14px; line-height: 1.45; color: var(--color-ink-soft); }
+  #room aside .col-list { margin: 0 0 12px 20px; font-size: 13px; line-height: 1.4; max-height: 20rem; overflow: auto; scrollbar-color: #4a4d4b transparent; scrollbar-width: thin; }
+  #room aside .col-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; padding: 4px 6px 4px 0; }
+  #room aside .col-list .col { font-family: var(--font-mono); font-size: 14px; }
   #room aside .type { color: var(--color-muted); font-family: var(--font-mono); }
-  #room aside .cdesc { flex-basis: 100%; font-size: .75rem; line-height: 1rem; color: var(--color-muted); }
-  #room .raw-toggle { display: flex; align-items: center; gap: .5rem; margin-top: 1rem; color: var(--color-ink-soft); cursor: pointer; }
-  #room .raw-toggle input { accent-color: var(--color-press); }
-  #room .credit { margin-top: 1.5rem; font-size: .875rem; line-height: 1.25rem; color: var(--color-muted); }
-  #room .credit a { color: var(--color-ink); text-decoration: underline; text-decoration-color: var(--color-muted); text-underline-offset: 3px; }
-  #room .credit a:hover { color: var(--color-press); }
+  #room aside .cdesc { flex-basis: 100%; color: var(--color-muted); }
+  #room .raw-toggle { display: flex; align-items: center; gap: 6px; margin: 16px 0 0; font-size: 15px; color: var(--color-ink-soft); cursor: pointer; }
+  #room .raw-toggle input { appearance: none; width: 14px; height: 14px; border: 1.5px solid var(--color-ink); border-radius: 3px; transform: rotate(-3deg); cursor: pointer; }
+  #room .raw-toggle input:checked::after { content: "✓"; display: block; margin: -9px 0 0 1px; font-size: 19px; line-height: 1; color: var(--color-press); }
+  #room .dont { margin-top: 44px; } #room .dont .i1 { margin-left: 20px; }
+  #room .foot { margin-top: 64px; font-size: 14px; color: var(--color-muted); }
+  #room .foot a { color: var(--color-ink-soft); text-decoration: underline; text-decoration-color: var(--color-muted); text-underline-offset: 3px; }
+  #room .foot a:hover { color: var(--color-press); }
 
-  @media (prefers-reduced-motion: reduce) { #room .sk, #room .status .dot { animation: none !important; } }
+  @media (max-width: 1080px) { #room .cols { grid-template-columns: minmax(0, 1fr); } #room aside { margin-top: 48px; } #room .note svg { display: none; } }
+  @media (max-width: 720px) {
+    #room { padding: 20px 20px 32px; }
+    #room h1 { font-size: 36px; } #room .lead { font-size: 17px; }
+    #room .asks { grid-template-columns: 1fr; }
+    #room .spacer { flex-basis: 100%; height: 0; } #room .hint { display: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) { #room .sk { animation: none !important; } }
 </style>
