@@ -2,7 +2,7 @@
 title: "Intuitive methodology for predicting TD scorers"
 type: analysis
 sport: "NFL"
-date: 2026-12-20
+date: 2026-12-29
 minutes: 9
 summary: "The simplest way to price a touchdown scorer bet, built from the betting lines and a season of box scores. Worked through one real game, with live SQL you can edit and a calculator for next week."
 data: "Lines, touchdowns and player stats from nflverse, in this site's database."
