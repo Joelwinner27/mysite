@@ -116,7 +116,7 @@ Every play since 1999 with down, distance, field position, score, result and mod
 - **One row per:** play
 - **Key:** `game_id, play_id`
 - **Built from:** `nfl_raw.play_by_play`
-- **Rows:** 1,271,867  ·  **Size:** 98.5 MB in 28 file(s)
+- **Rows:** 1,277,238  ·  **Size:** 98.9 MB in 28 file(s)
 
 | Column | Type | Description |
 |---|---|---|
@@ -198,6 +198,50 @@ Every play since 1999 with down, distance, field position, score, result and mod
 | `sack_player_id` | varchar | player_id of the defender credited with the sack |
 | `interception_player_id` | varchar | player_id of the defender who intercepted |
 
+## `nfl.plays_tv`
+
+The plays since 2020 with only the columns the home page TV needs, so its first answer loads fast. For anything else use plays, which has every season and column.
+
+- **One row per:** play
+- **Key:** `game_id, play_id`
+- **Built from:** `nfl.plays`
+- **Rows:** 326,945  ·  **Size:** 3.6 MB in 1 file(s)
+
+| Column | Type | Description |
+|---|---|---|
+| `game_id` | varchar | Game ID (links to games) |
+| `play_id` | integer | Play number within the game; increases through the game but isn't consecutive |
+| `season` | integer | Season |
+| `week` | integer | Week |
+| `season_type` | varchar | REG or POST |
+| `posteam` | varchar | Team with the ball (current code: LAC, LV and LA even before those teams moved) |
+| `defteam` | varchar | Team on defense (current code) |
+| `home_team` | varchar | Home team (current code; matches games.home_franchise, not games.home_team) |
+| `td_team` | varchar | Team that scored the touchdown |
+| `qtr` | tinyint | Quarter; 5 is overtime |
+| `clock` | varchar | Game clock at the snap, MM:SS |
+| `quarter_seconds_remaining` | smallint | Seconds left in the quarter |
+| `down` | tinyint | Down (1-4); empty on kickoffs, extra points and two-point tries |
+| `ydstogo` | tinyint | Yards needed for a first down |
+| `yardline_100` | tinyint | Yards from the opponent's end zone (75 = your own 25, 1 = the opponent's 1) |
+| `score_differential` | tinyint | Offense's score minus defense's score, before the play |
+| `play_type` | varchar | pass, run, punt, field_goal, kickoff, extra_point, qb_kneel, qb_spike or no_play (a penalty wiped out the play) |
+| `yards_gained` | smallint | Yards gained |
+| `is_pass` | boolean | Dropback, including sacks and scrambles (use this, not play_type, to count pass plays) |
+| `is_rush` | boolean | Designed run |
+| `complete_pass` | boolean | Completed pass |
+| `air_yards` | smallint | How far past the line of scrimmage the pass traveled (2006 on) |
+| `sack` | boolean | Sack |
+| `interception` | boolean | Interception |
+| `fumble_lost` | boolean | Fumble lost |
+| `first_down` | boolean | Gained a first down |
+| `touchdown` | boolean | Any touchdown on the play (either team) |
+| `safety` | boolean | Safety |
+| `field_goal_result` | varchar | made, missed or blocked |
+| `kick_distance` | smallint | Kick distance in yards |
+| `rusher_id` | varchar | Ball carrier's player_id |
+| `receiver_id` | varchar | Targeted receiver's player_id |
+
 ## `nfl.team_games`
 
 Each team's box-score stats for each game.
@@ -205,7 +249,7 @@ Each team's box-score stats for each game.
 - **One row per:** team per game
 - **Key:** `game_id, team`
 - **Built from:** `nfl_raw.stats_team_week`
-- **Rows:** 14,962  ·  **Size:** 0.5 MB in 1 file(s)
+- **Rows:** 15,026  ·  **Size:** 0.5 MB in 1 file(s)
 
 | Column | Type | Description |
 |---|---|---|
@@ -248,7 +292,7 @@ Each player's box-score stats for each game they played.
 - **One row per:** player per game
 - **Key:** `game_id, player_id`
 - **Built from:** `nfl_raw.stats_player_week`
-- **Rows:** 490,034  ·  **Size:** 8.3 MB in 1 file(s)
+- **Rows:** 492,235  ·  **Size:** 8.4 MB in 1 file(s)
 
 | Column | Type | Description |
 |---|---|---|
@@ -308,7 +352,7 @@ Each week's official injury report since 2009: who was listed, with what, how th
 - **One row per:** player per team per week on the report
 - **Key:** `season, week, game_type, team, player_id`
 - **Built from:** `nfl_raw.injuries`
-- **Rows:** 95,539  ·  **Size:** 0.6 MB in 1 file(s)
+- **Rows:** 95,958  ·  **Size:** 0.6 MB in 1 file(s)
 
 | Column | Type | Description |
 |---|---|---|
@@ -331,7 +375,7 @@ Every player on every team each week since 2002, with roster status: active (ACT
 - **One row per:** player per team per week
 - **Key:** `season, week, game_type, team, player_id`
 - **Built from:** `nfl_raw.weekly_rosters`
-- **Rows:** 925,395  ·  **Size:** 3.4 MB in 25 file(s)
+- **Rows:** 930,635  ·  **Size:** 3.5 MB in 25 file(s)
 
 | Column | Type | Description |
 |---|---|---|
@@ -355,7 +399,7 @@ Offensive, defensive and special teams snaps for each player in each game since 
 - **One row per:** player per game
 - **Key:** `game_id, player_id`
 - **Built from:** `nfl_raw.snap_counts`
-- **Rows:** 367,860  ·  **Size:** 3.6 MB in 15 file(s)
+- **Rows:** 370,858  ·  **Size:** 3.6 MB in 15 file(s)
 
 | Column | Type | Description |
 |---|---|---|
@@ -400,7 +444,7 @@ Team ratings after every week of every season since 1999 (from week 3, when ther
 - **One row per:** system per team per week
 - **Key:** `system, season, week, team`
 - **Built from:** `pipeline/ratings_margin_ls.py`
-- **Rows:** 16,903  ·  **Size:** 0.1 MB in 1 file(s)
+- **Rows:** 16,967  ·  **Size:** 0.1 MB in 1 file(s)
 
 | Column | Type | Description |
 |---|---|---|
@@ -423,7 +467,7 @@ Every game's prediction from the ratings before it was played, graded against th
 - **One row per:** system per game
 - **Key:** `system, game_id`
 - **Built from:** `pipeline/ratings_margin_ls.py`
-- **Rows:** 6,165  ·  **Size:** 0.1 MB in 1 file(s)
+- **Rows:** 6,197  ·  **Size:** 0.1 MB in 1 file(s)
 
 | Column | Type | Description |
 |---|---|---|
@@ -496,7 +540,7 @@ Every coaching decision with a clear set of choices: each 4th down (go, punt or 
 - **One row per:** decision snap (pre-snap penalties and kneel-downs left out)
 - **Key:** `game_id, play_id`
 - **Built from:** `pipeline/sql/decisions.sql`
-- **Rows:** 146,672  ·  **Size:** 6.2 MB in 1 file(s)
+- **Rows:** 147,299  ·  **Size:** 6.2 MB in 1 file(s)
 
 | Column | Type | Description |
 |---|---|---|
@@ -526,7 +570,7 @@ nflverse play-by-play exactly as published: all 372 columns, including quarter-e
 
 - **One row per:** play-by-play event
 - **Built from:** `nflverse pbp/play_by_play_*.parquet`
-- **Rows:** 1,315,842  ·  **Size:** 381.9 MB in 28 file(s)
+- **Rows:** 1,321,375  ·  **Size:** 383.6 MB in 28 file(s)
 
 <details><summary>All 372 columns</summary>
 
@@ -582,7 +626,7 @@ nflverse weekly team stats exactly as published: all 138 columns.
 
 - **One row per:** team per game
 - **Built from:** `nflverse stats_team/stats_team_week_*.parquet`
-- **Rows:** 14,963  ·  **Size:** 2.4 MB in 28 file(s)
+- **Rows:** 15,027  ·  **Size:** 2.4 MB in 28 file(s)
 
 <details><summary>All 138 columns</summary>
 
@@ -596,7 +640,7 @@ nflverse weekly player stats exactly as published: all 150 columns, including ro
 
 - **One row per:** player per game
 - **Built from:** `nflverse stats_player/stats_player_week_*.parquet`
-- **Rows:** 490,034  ·  **Size:** 16.6 MB in 28 file(s)
+- **Rows:** 492,235  ·  **Size:** 16.7 MB in 28 file(s)
 
 <details><summary>All 150 columns</summary>
 
@@ -610,7 +654,7 @@ nflverse weekly injury reports exactly as published (2009 on): game status and p
 
 - **One row per:** player per team per week on the injury report
 - **Built from:** `nflverse injuries/injuries_*.parquet`
-- **Rows:** 95,541  ·  **Size:** 1.2 MB in 1 file(s)
+- **Rows:** 95,960  ·  **Size:** 1.2 MB in 1 file(s)
 
 <details><summary>All 17 columns</summary>
 
@@ -624,7 +668,7 @@ nflverse weekly rosters exactly as published (2002 on): every player on a team e
 
 - **One row per:** player per team per week
 - **Built from:** `nflverse weekly_rosters/roster_weekly_*.parquet`
-- **Rows:** 942,988  ·  **Size:** 12.5 MB in 25 file(s)
+- **Rows:** 948,229  ·  **Size:** 12.5 MB in 25 file(s)
 
 <details><summary>All 36 columns</summary>
 
@@ -638,7 +682,7 @@ nflverse snap counts exactly as published (2012 on, from Pro Football Reference)
 
 - **One row per:** player per game
 - **Built from:** `nflverse snap_counts/snap_counts_new_*.parquet`
-- **Rows:** 367,860  ·  **Size:** 5.9 MB in 15 file(s)
+- **Rows:** 370,858  ·  **Size:** 5.9 MB in 15 file(s)
 
 <details><summary>All 18 columns</summary>
 

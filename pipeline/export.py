@@ -68,7 +68,7 @@ def main():
         catalog["schemas"].setdefault(schema, {})[name] = {
             "layer": t["layer"], "description": t["description"], "grain": t["grain"],
             "key": t.get("key", []), "built_from": built_from, "partition_by": t.get("partition_by"),
-            "rows": rows, "bytes": size, "files": files,
+            "rows": rows, "bytes": size, "files": files, **({"internal": True} if t.get("internal") else {}),
             "columns": [{"name": c, "type": ty, "description": descs.get(c, "")} for c, ty in types],
         }
         print(f"{t['layer']:5} {schema + '.' + name:28} {len(files):>3} file(s)  {size / 1e6:7.1f} MB")

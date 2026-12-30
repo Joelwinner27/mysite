@@ -4,7 +4,7 @@
 //  - file addresses are looked up once (skipping Hugging Face's redirect) and refreshed hourly
 //  - per-season tables use their season=YYYY/ folders so filtered seasons are skipped
 //  - results stream in batches; only the first maxRows rows are kept
-//  - preload() gets several seasons at the same time, before a query asks (a query gets them one after another)
+//  - preload() gets a table's files at the same time, before a query asks (a query gets them one after another)
 const BASE = "https://huggingface.co/datasets/Joelwin18/sports-data/resolve/main";
 const WASM = "1.33.1-dev57.0";
 
@@ -52,8 +52,10 @@ async function boot() {
         await Promise.all(urls.map((f, i) => db.registerFileURL(f, found[i].url, HTTP, false)));
         prepared.set(id, Math.min(...found.map((d) => d.exp)));
       }
-      // DuckDB opens the first file to learn the columns, so start with one that's here
-      const order = held.size ? [...t.files].sort((a, b) => held.has(b) - held.has(a)) : t.files;
+      // DuckDB opens the first file to learn the columns, so start with one that's here, or the one season asked for
+      const one = id === "nfl.plays" && sql.match(/\bseason\s*=\s*(\d{4})\b/)?.[1];
+      const first = (f) => Number(held.has(f)) + Number(!!one && f.includes(`season=${one}/`)) * 2;
+      const order = [...t.files].sort((a, b) => first(b) - first(a));
       const files = order.map((f) => `'${f}'`).join(", ");
       const part = t.partition_by;
       const type = part && t.columns.find((c) => c.name === part)?.type;
@@ -62,11 +64,11 @@ async function boot() {
     }
   }
 
-  // Get a table's files for these seasons, all at once. If any of it fails, queries read them the usual way.
+  // Get a table's files (from this season on, if it's split by season), all at once. If any of it fails, queries read them the usual way.
   function preload(id, from) {
     const [schema, name] = id.split("."), t = catalog.schemas[schema]?.[name];
     if (!t || prepared.has(id)) return Promise.resolve();
-    if (!loading.has(id)) loading.set(id, Promise.all(t.files.filter((f) => Number(f.match(/season=(\d+)/)?.[1]) >= from).map(async (f) => {
+    if (!loading.has(id)) loading.set(id, Promise.all(t.files.filter((f) => Number(f.match(/season=(\d+)/)?.[1] ?? from) >= from).map(async (f) => {
       const r = await fetch(`${BASE}/${f}`);
       if (!r.ok) return;
       await db.registerFileBuffer(f, new Uint8Array(await r.arrayBuffer()));

@@ -14,7 +14,7 @@
 
 <script>
   import { answerOf, askAbout, askSearch, dotsSQL, fromParams, NARROW, postFor, spanOf, toParams, type Ask } from "../lib/ask";
-  import { dataRoom, getTeams, query, warm, warmPlays } from "../lib/db";
+  import { dataRoom, getTeams, query, quickQuery, warm, warmPlays } from "../lib/db";
   import { clockOf, onBoard, playSQL, situation, toGame, type DbPlay, type Pick, type Team } from "../lib/film";
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -120,7 +120,7 @@
     if (span === spanOf(ask.narrow) && ask.key) warmPlays();
     waiting(old ? `Sorting the film ${span}.` : `Looking through the film ${span}. The first time takes a few seconds.`);
     try {
-      const teams = await getTeams(), rows = await query(sql, 1500), link = await dataRoom(sql);
+      const teams = await getTeams(), rows = await quickQuery(sql, 1500), link = await dataRoom(sql);
       if (job !== busy) return;
       if (!rows.length && !old) { say.textContent = "No plays match."; return; }
       const byTeam = ask.by === "team", { labels, counts, all, shareOf, answer, count } = answerOf(ask, narrow, rows, teams);

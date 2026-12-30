@@ -246,6 +246,47 @@ nfl:
       sack_player_id: "player_id of the defender credited with the sack"
       interception_player_id: "player_id of the defender who intercepted"
 
+  plays_tv:
+    description: "The plays since 2020 with only the columns the home page TV needs, so its first answer loads fast. For anything else use plays, which has every season and column."
+    grain: "One row per play"
+    key: [game_id, play_id]
+    from: nfl.plays
+    filter: "src.season >= 2020"   # the TV's usual span (src/lib/ask.ts); src/lib/db.ts falls back to plays
+    internal: true                 # left off the Data page's list
+    columns:
+      game_id: "Game ID (links to games)"
+      play_id: "Play number within the game; increases through the game but isn't consecutive"
+      season: "Season"
+      week: "Week"
+      season_type: "REG or POST"
+      posteam: "Team with the ball (current code: LAC, LV and LA even before those teams moved)"
+      defteam: "Team on defense (current code)"
+      home_team: "Home team (current code; matches games.home_franchise, not games.home_team)"
+      td_team: "Team that scored the touchdown"
+      qtr: "Quarter; 5 is overtime"
+      clock: "Game clock at the snap, MM:SS"
+      quarter_seconds_remaining: "Seconds left in the quarter"
+      down: "Down (1-4); empty on kickoffs, extra points and two-point tries"
+      ydstogo: "Yards needed for a first down"
+      yardline_100: "Yards from the opponent's end zone (75 = your own 25, 1 = the opponent's 1)"
+      score_differential: "Offense's score minus defense's score, before the play"
+      play_type: "pass, run, punt, field_goal, kickoff, extra_point, qb_kneel, qb_spike or no_play (a penalty wiped out the play)"
+      yards_gained: "Yards gained"
+      is_pass: "Dropback, including sacks and scrambles (use this, not play_type, to count pass plays)"
+      is_rush: "Designed run"
+      complete_pass: "Completed pass"
+      air_yards: "How far past the line of scrimmage the pass traveled (2006 on)"
+      sack: "Sack"
+      interception: "Interception"
+      fumble_lost: "Fumble lost"
+      first_down: "Gained a first down"
+      touchdown: "Any touchdown on the play (either team)"
+      safety: "Safety"
+      field_goal_result: "made, missed or blocked"
+      kick_distance: "Kick distance in yards"
+      rusher_id: "Ball carrier's player_id"
+      receiver_id: "Targeted receiver's player_id"
+
   team_games:
     description: "Each team's box-score stats for each game."
     grain: "One row per team per game"

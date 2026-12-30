@@ -240,7 +240,7 @@ ORDER BY season`,
     const order = ["clean", "derived", "raw"];
     const items = Object.entries<any>(catalog.schemas)
       .flatMap(([s, ts]) => Object.entries<any>(ts).map(([n, t]) => ({ id: `${s}.${n}`, ...t })))
-      .filter((t) => showRaw.checked || t.layer !== "raw")
+      .filter((t) => !t.internal && (showRaw.checked || t.layer !== "raw"))
       .sort((a, b) => order.indexOf(a.layer) - order.indexOf(b.layer));
     for (const t of items) {
       const d = document.createElement("details");

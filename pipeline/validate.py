@@ -53,6 +53,8 @@ CHECKS = [
         where g.home_score <> pbp.h or g.away_score <> pbp.a""", 0),
     ("ERROR", "plays: every game_id exists in games", """
         select count(*) from nfl.plays where game_id not in (select game_id from nfl.games)""", 0),
+    ("ERROR", "plays_tv: has every play since 2020", """
+        select (select count(*) from nfl.plays where season >= 2020) - (select count(*) from nfl.plays_tv)""", 0),
     ("ERROR", "team_games: every game_id exists in games", """
         select count(*) from nfl.team_games where game_id not in (select game_id from nfl.games)""", 0),
     ("ERROR", "player_games: every game_id exists in games", """
