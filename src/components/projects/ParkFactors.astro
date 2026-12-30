@@ -1,16 +1,17 @@
 ---
 // Park factors on the projects page: two outfield walls from the same home plate, and one ball that lands between them.
-// Walls follow the posted distances, in feet, at each angle off center field (left is negative).
+// [degrees off center field, feet]. Wall shapes are the traced ones in the GeomMLBStadiums R package (the one the post uses),
+// scaled to the distances each team posts: Coors 347, 390, 415, 375, 350. Fenway 310, 379, 390, 420, 380, 302.
 import { stroke } from "../../lib/chalk";
 const page = "/analysis/mlb_park_factors_analysis/";
 const at = (deg: number, ft: number) => [168 + Math.sin((deg * Math.PI) / 180) * ft * 0.62, 280 - Math.cos((deg * Math.PI) / 180) * ft * 0.62];
 const wall = (pts: number[][]) => pts.slice(1).map((p, i) => { const [a, b] = at(pts[i][0], pts[i][1]), [c, d] = at(p[0], p[1]); return stroke(a, b, c, d, i + 3, 0.8); }).join(" ");
-const coors = wall([[-45, 347], [-34, 370], [-22, 390], [-8, 408], [4, 415], [14, 400], [24, 375], [35, 360], [45, 350]]);
-const fenway = wall([[-45, 310], [-19, 379], [-2, 390], [7, 420], [18, 380], [34, 360], [41, 322], [45, 302]]);
+const coors = wall([[-45, 347], [-38, 353], [-29, 370], [-21, 394], [-15, 419], [-7, 414], [0, 415], [7, 423], [13, 401], [20, 380], [27, 366], [35, 358], [45, 350]]);
+const fenway = wall([[-45, 310], [-35, 317], [-25, 332], [-17, 354], [-9, 386], [-4, 385], [3, 397], [10, 420], [14, 389], [20, 380], [30, 379], [37, 384], [40, 377], [42, 352], [45, 302]]);
 const foul = [-45, 45].map((d, i) => { const [x, y] = at(d, 350); return stroke(168, 280, x, y, i + 6, 1); }).join(" ");
 const base = at(-45, 90), second = at(0, 127), third = at(45, 90);
 const infield = `${stroke(base[0], base[1], second[0], second[1], 2, 0.8)} ${stroke(second[0], second[1], third[0], third[1], 5, 0.8)}`;
-const [bx, by] = at(42.5, 334);
+const [bx, by] = at(43.5, 338); // about 10 feet past the wall at Fenway, almost 20 short of it at Coors
 ---
 <section class="proj" id="park-factors">
   <a class="pic" href={page} aria-label="Park factors">

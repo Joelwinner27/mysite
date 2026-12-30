@@ -24,7 +24,7 @@ To investigate whether individual MLB stadiums have unique park factors that inf
 Unlike the NBA, NHL, or NFL, MLB stadiums vary widely in dimensions, wall heights, and environmental conditions. This project explores whether those differences contribute to variations in offensive outcomes, and if certain parks consistently favor hitters or pitchers.
 
 
-Data was scraped from statcast website using the baseballr package, includes every pitch thrown during the 2024 MLB season. Was filtered down to only batted balls that were put into play. 
+Data was scraped from the Statcast website using the baseballr package and includes every pitch thrown during the 2024 MLB season, filtered down to only batted balls that were put into play. 
 
 
 
@@ -106,10 +106,10 @@ com.heat + fenway.heat +
 ```
 
 <img src="/projects/MLB_park_factors_analysis_files/figure-html/unnamed-chunk-5-1.png" width="672" style="display: block; margin: auto;" />
-To begin, the plots shows how home runs and doubles compare across two stadiums. Comerica is known for their deep center field and fenway is known for the very high left field fence (green monster) and we can see there is a higher distribution of home runs in center field in Fenway than Comerica. It can also be seen there are more doubles along the whole left field than at Comerica. 
+To begin, the plots show how home runs and doubles compare across two stadiums. Comerica is known for its deep center field and Fenway is known for its very high left field fence (Green Monster), and we can see there is a higher distribution of home runs in center field at Fenway than Comerica. It can also be seen there are more doubles along the whole left field than at Comerica. 
 
 
-## theoretical derivations
+## Theoretical derivations
 
 
 
@@ -454,10 +454,10 @@ table1
 </tbody>
 </table>
 
-If we assume that the only factors affecting runs production are the teams offense, teams defense, and then average opponent on offensive and defensive (since we are including every match up it averages out), then the only difference between production at home and away would be the park factor. Note there may be some games left out due to the way scraping worked with the baseballr package and since it included alot of data but since we are averaging it should be negligible.  
+If we assume that the only factors affecting run production are the team's offense, the team's defense, and then the average opponent on offense and defense (since we are including every matchup, it averages out), then the only difference between production at home and away would be the park factor. Note: there may be some games left out due to the way scraping worked with the baseballr package and since it included a lot of data, but since we are averaging it should be negligible.  
 
-we can calculate park factor derivation as Runs per game at home stadium divided by runs per game away.  
-Example calculation for CLE would be [(354 + 286) / 74] / [(322 + 299) / 78] = 1.086, ie roughly 108 runs scored at Progressive field is equal to 100 runs scored at the average stadium.  
+We can calculate park factor as runs per game at home stadium divided by runs per game away.  
+Example calculation for CLE would be [(354 + 286) / 74] / [(322 + 299) / 78] = 1.086, i.e. roughly 108 runs scored at Progressive Field is equal to 100 runs scored at the average stadium.  
 
 
 ``` r
@@ -499,7 +499,7 @@ park.plt2
 
 <img src="/projects/MLB_park_factors_analysis_files/figure-html/unnamed-chunk-10-1.png" width="672" style="display: block; margin: auto;" />
 
-Now looking back at the spraycharts between Comerica and Fenway, Fenway had some area that were more concentrated with home runs and doubles where comerica did not and the park factor agrees saying that Fenway has a factor over 1 whereas Comerica's is at 1 exactly. It raises the question, are some teams really better offensively than other or does their home stadium just inflate those numbers?  
+Now looking back at the spray charts between Comerica and Fenway, Fenway had some areas that were more concentrated with home runs and doubles where Comerica did not, and the park factor agrees, saying that Fenway has a factor over 1, whereas Comerica's is at 1 exactly. It raises the question, are some teams really better offensively than others, or does their home stadium just inflate those numbers?  
 
 
 To explore this question we can again assume that away fields average out to 1, thus a new runs scored stat including park factor would be runs scored at home/park factor + runs scored away / 1.  
@@ -530,7 +530,7 @@ plt8
 ```
 
 <img src="/projects/MLB_park_factors_analysis_files/figure-html/unnamed-chunk-15-1.png" width="672" style="display: block; margin: auto;" />
-From this plot we can see adjusting for park factors some offensives can be viewed differently, like Miami may have seemed better than they were from their stadium. Even with the park factors the Dodgers were still the best offense which makes sense as they won the World Series in 2024. This plot is interesting as the teams who did really well over the season are still ranked in the top but we can see some small adjustments like maybe the Diamondbacks would have struggled more at a different stadium.  
+From this plot we can see that, adjusting for park factors, some offenses can be viewed differently, like Miami may have seemed better than they were from their stadium. Even with the park factors the Dodgers were still the best offense, which makes sense as they won the World Series in 2024. This plot is interesting as the teams who did really well over the season are still ranked at the top, but we can see some small adjustments like maybe the Diamondbacks would have struggled more at a different stadium.  
 
 ## Clustering by rates 
 
@@ -566,11 +566,11 @@ fviz_cluster(k.out, data = stadium_scaled)
 
 <img src="/projects/MLB_park_factors_analysis_files/figure-html/unnamed-chunk-17-2.png" width="672" style="display: block; margin: auto;" />
 
-As a way of finding which parks were similar, I clustered the stadium by rates of hits (single, double, triple, home run) and values like exit velocity and launch angle. Using k-means clustering is appear that stadiums fall into 2 groups which may suggest some sort of hitter friendly or pitcher friendly park. Interestingly we can see that LAD and AZ are in different clusters even when they were the top 2 offensive teams in 2024. 
+As a way of finding which parks were similar, I clustered the stadiums by rates of hits (single, double, triple, home run) and values like exit velocity and launch angle. Using k-means clustering, it appears that stadiums fall into 2 groups, which may suggest some sort of hitter friendly or pitcher friendly parks. Interestingly, we can see that LAD and AZ are in different clusters even though they were the top 2 offensive teams in 2024. 
 
 ## Individual park effect
 
-Next to further investigate park factors well take a look at exact locations for batted ball. The data includes locations as where the position players closest was, it follows the normal convention of listing positions as number. (pitcher = 1, catcher = 2, first base = 3...)
+Next, to further investigate park factors, we'll take a look at exact locations for batted balls. The data includes locations as the position player who was closest, and it follows the normal convention of listing positions as numbers (pitcher = 1, catcher = 2, first base = 3...).
 
 
 ``` r
@@ -597,7 +597,7 @@ exPlot
 ```
 
 <img src="/projects/MLB_park_factors_analysis_files/figure-html/unnamed-chunk-19-1.png" width="672" style="display: block; margin: auto;" />
-This plot shows an example of all batted balls at Fenway Park that were labeled hit location 8 or center fielder.  
+This plot shows an example of all batted balls at Fenway Park that were labeled hit location 8, or center fielder.  
 
 
 ``` r
@@ -622,7 +622,7 @@ plot4
 ```
 
 <img src="/projects/MLB_park_factors_analysis_files/figure-html/unnamed-chunk-21-1.png" width="672" style="display: block; margin: auto;" />
-This plot compares launch conditions for home runs and doubles in Wrigley Field (CHC) and Coors Field (COL) which were rated low and high for park factor above. While both parks feature high exit velocities, Coors Field saw batted balls with higher launch angles and similar exit velocities to become hit. This illustrates how the same kind of batted ball can lead to different outcomes depending on the stadium.
+This plot compares launch conditions for home runs and doubles in Wrigley Field (CHC) and Coors Field (COL), which were rated low and high for park factor above. While both parks feature high exit velocities, Coors Field saw batted balls with higher launch angles and similar exit velocities become hits. This illustrates how the same kind of batted ball can lead to different outcomes depending on the stadium.
 
 
 
@@ -652,7 +652,7 @@ This confusion matrix evaluates how well the random forest model predicts the fi
 
 ## Linear model for park effect
 
-The data includes variables, wOBA, and expected wOBA, where wOBA is weighted on base percentage, and expected wOBA is formulated using exit velocity, launch angle, sprint speed and batted ball type. We can assume then that the park factor would contribute to the difference in expected value and the actual value. So if we model the difference between these 2 with linear regression and use launch angle and exit velocity as covariates then adding in which ball park it took place in the coefficients will give an estimate to the park factor. So positive values would indicate inflated stats where as negative values would indicate deflated stats.  
+The data includes the variables wOBA and expected wOBA, where wOBA is weighted on base percentage, and expected wOBA is formulated using exit velocity, launch angle, sprint speed, and batted ball type. We can assume then that the park factor would contribute to the difference between the expected value and the actual value. So if we model the difference between these 2 with linear regression and use launch angle and exit velocity as covariates, then add in which ballpark it took place in, the coefficients will give an estimate of the park factor. So positive values would indicate inflated stats, whereas negative values would indicate deflated stats.  
 
 
 
@@ -681,12 +681,12 @@ prkfactorplot
 
 <img src="/projects/MLB_park_factors_analysis_files/figure-html/unnamed-chunk-26-1.png" width="672" style="display: block; margin: auto;" />
 
-This plot shows the estimated effect of each stadium on a batted ball’s value using a linear model of actual wOBA minus expected wOBA. Parks like COL and BOS inflate expected value, while SEA and STL slightly suppress outcomes. 
+This plot shows the estimated effect of each stadium on a batted ball’s value using a linear model of actual wOBA minus expected wOBA. Parks like COL and BOS inflate actual value, while SEA and STL slightly suppress outcomes. 
 
 
 ### Random Forest simulation
 
-Finally lets explore whether a batted ball with the same launch conditions ie. velocity and angle would be different from stadium to stadium. To test this I will again use random forest to model the event being a hit (single, double, triple, home run) using launch conditions and also stadium, then I will predict on a random 20% of the events from the dataset and compare how the model treats them all across every stadium.  
+Finally, let's explore whether a batted ball with the same launch conditions, i.e. velocity and angle, would be different from stadium to stadium. To test this I will again use random forest to model the event being a hit (single, double, triple, home run) using launch conditions and also stadium. Then I will predict on a random 20% of the events from the dataset and compare how the model treats them all across every stadium.  
 
 
 
@@ -734,12 +734,12 @@ prkplot3
 
 
 
-By simulating identical batted ball across all stadiums, I estimated the prob of a hit in each stadium. Again Colorado at the top (median value) while others were lower again. This reinforces the idea that park factors exist but with probability very similar in median and spread it might not be the most important aspect.  
+By simulating identical batted balls across all stadiums, I estimated the probability of a hit in each stadium. Again, Colorado was at the top (median value) while others were lower again. This reinforces the idea that park factors exist, but with probabilities very similar in median and spread, it might not be the most important aspect.  
 
 ## Conclusion
 
 
-This project supports the idea that MLB stadiums have some park factors that influence the game, like offensive performance. Through spray charts, park factor calculations, clustering stadiums and supervised learning techniques, it appears appropriate to conclude not all batted balls are equal and depends on where they happened. By simulating identical batted balls across every stadium we found a consistent difference between certain stadiums, like Colorado's vs Seattle. These finding can support the importance of adjusting for location when evaluating performance.  
+This project supports the idea that MLB stadiums have some park factors that influence the game, like offensive performance. Through spray charts, park factor calculations, clustering stadiums, and supervised learning techniques, it appears appropriate to conclude that not all batted balls are equal and that it depends on where they happened. By simulating identical batted balls across every stadium, we found a consistent difference between certain stadiums, like Colorado's vs Seattle's. These findings can support the importance of adjusting for location when evaluating performance.  
 
 
 

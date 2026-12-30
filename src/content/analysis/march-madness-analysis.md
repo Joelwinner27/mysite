@@ -36,7 +36,7 @@ voilinPlot1
 ```
 
 <img src="/projects/March-Madness-Analysis_files/figure-html/unnamed-chunk-3-1.png" width="672" />
-We can see teams that made the final four had on average a higher net rating than teams that did not. 
+We can see teams that made the final four had, on average, a higher net rating than teams that did not. 
 
 
 
@@ -50,9 +50,9 @@ p1 + p2 + plot_layout(axes = "collect")
 <img src="/projects/March-Madness-Analysis_files/figure-html/unnamed-chunk-5-1.png" width="672" />
 
 
-We can also see that in either case, teams with a higher seed (ie closer to 1) have on average a higher net rating than lower seeds, as well the lowest seed to make the final four (2002-2024) was an 11 seed, so we can assume it is not likely that an 12 or above seed will make the final four. Also notably a 6 seed has not made the final four since before 2002. Another thing of interest is 4 seed have a slightly higher median Net Rating than 3 seeds that made the final four.  
+We can also see that in either case, teams with a higher seed (i.e. closer to 1) have, on average, a higher net rating than lower seeds. As well, the lowest seed to make the final four (2002-2024) was an 11 seed, so we can assume it is not likely that a 12 or above seed will make the final four. Also notably, a 6 seed has not made the final four since before 2002. Another thing of interest is that 4 seeds have a slightly higher median Net Rating than 3 seeds that made the final four.  
 
-In general Seed would be a good estimator of the which team is better as higher seeds tend to have higher net ratings.  
+In general, Seed would be a good estimator of which team is better as higher seeds tend to have higher net ratings.  
 
 
 
@@ -63,7 +63,7 @@ f4.app.plot
 <img src="/projects/March-Madness-Analysis_files/figure-html/unnamed-chunk-7-1.png" width="672" />
 
 
-Interestingly the 11 seed has made the final four the 6th most out of any seed and no 6 seed has made it, since the 11 and 6 seed teams play first round this could be an indicator of common first round upsets.  
+Interestingly, the 11 seed has made the final four the 6th most out of any seed and no 6 seed has made it. Since the 11 and 6 seed teams play in the first round, this could be an indicator of common first round upsets.  
 
 
 
@@ -77,14 +77,14 @@ p4
 ```
 
 <img src="/projects/March-Madness-Analysis_files/figure-html/unnamed-chunk-11-1.png" width="672" />
-Here we can see that based off Net rating all 4 of the 1 seeds this year are above almost all previous winners, with notably Florida and Duke being the top 2 that are above all other teams.  
-We see that for the 2 seed Tennessee and Alabama compare well with other 2 seeds that have won before but are well below the avg for 1 seed and this years 1 seed.  
-All 3 seeds compare well with other 3 seeds that have won, with 2 previous team having a lower net rating than all 4 of this years teams.  
-There has been 1 7 seed champion and all 4 of the 7 seeds this year have similar if not higher net ratings than Uconn when they did it.  
+Here we can see that based off Net Rating, all 4 of the 1 seeds this year are above almost all previous winners, notably with Florida and Duke being the top 2 that are above all other teams.  
+We see that for the 2 seeds, Tennessee and Alabama compare well with other 2 seeds that have won before, but are well below the average for 1 seeds and this year's 1 seeds.  
+All 3 seeds compare well with other 3 seeds that have won, with 2 previous teams having a lower net rating than all 4 of this year's teams.  
+There has been 1 7 seed champion, and all 4 of the 7 seeds this year have similar if not higher net ratings than UConn when they did it.  
 
-Needless to say 1 seeds seem far ahead of the board in chances to win, and this years 1 seeds are some of the strongest there has been.  
-### Trapezoid of Success
-There is a new metric called the Trapezoid of success that guages team based off of pace and Net rating, the metric has successfully predicted the last 6 tournament winner. 
+Needless to say, 1 seeds seem far ahead of the board in chances to win, and this year's 1 seeds are some of the strongest there have been.  
+### Trapezoid of Excellence
+There is a new metric called the Trapezoid of Excellence that gauges teams based off of pace and Net Rating. The metric has successfully predicted the last 6 tournament winners. 
 
 
 
@@ -102,7 +102,7 @@ trap.plot1
 
 <img src="/projects/March-Madness-Analysis_files/figure-html/unnamed-chunk-13-1.png" width="672" />
 
-Credit to Ryan Hammer (@ryanhammer09 on twitter), the idea is that the ideal team in the tournament dont have to much of an extreme pace/tempo, but better teams are allowed more variation. According to Ryan teams within the trapezoid have historical success, and also high seeded teams that fall outside have a pattern of being eleminated early. 
+Credit to Ryan Hammer (@ryanhammer09 on Twitter). The idea is that the ideal team in the tournament doesn't have too much of an extreme pace/tempo, but better teams are allowed more variation. According to Ryan, teams within the trapezoid have historical success, and also high seeded teams that fall outside have a pattern of being eliminated early. 
 
 
 
@@ -112,7 +112,7 @@ trap.plot2
 
 <img src="/projects/March-Madness-Analysis_files/figure-html/unnamed-chunk-15-1.png" width="672" />
 
-We can see the bulk of previous winners reside inside the trapezoid with some at the right Rating but higher tempo, and UVA at a lower tempo.
+We can see the bulk of previous winners reside inside the trapezoid, with some at the right rating but higher tempo, and UVA at a lower tempo.
 
 
 
@@ -123,7 +123,7 @@ plot1 + plot2 + plot3 + plot4 +
 
 <img src="/projects/March-Madness-Analysis_files/figure-html/unnamed-chunk-17-1.png" width="672" />
 
-We can see from the plots above that there is a noticeable difference in Adjusted Offense and Defensive Eff. as well as Block percentage for teams that made it far in the tournament and teams that did not. Raw tempo did not have a difference but from the exploration plots of the trapezoid of excellence, it would be worthy to be used in the models.  
+We can see from the plots above that there is a noticeable difference in Adjusted Offensive and Defensive Eff. as well as Block percentage for teams that made it far in the tournament and teams that did not. Raw tempo did not have a difference, but from the exploration plots of the Trapezoid of Excellence, it would be worthy to be used in the models.  
 
 
 
@@ -134,11 +134,11 @@ We can see from the plots above that there is a noticeable difference in Adjuste
 <img src="/projects/March-Madness-Analysis_files/figure-html/unnamed-chunk-19-1.png" width="672" />
 
 
-From these plots we can see that Net rating and adj off eff as well as adj def eff are highly correlated but the two eff stats are only less correlated with each other. So we will leave net rating out of the models and continue with using Adjusted.Offensive.Efficiency, Adjusted.Defensive.Efficiency, Raw.Tempo, and Block Percentage as covariates in further models.  
+From these plots we can see that Net Rating and adj off eff as well as adj def eff are highly correlated, but the two eff stats are less correlated with each other. So we will leave Net Rating out of the models and continue with using Adjusted.Offensive.Efficiency, Adjusted.Defensive.Efficiency, Raw.Tempo, and Block Percentage as covariates in further models.  
 
 ## Clustering 
 
-With these clustering methods I aim to explore the patterns between previous tournament winner as well as the teams in this years tournament to see if there are any teams that stick out or are similar to previous winners.  
+With these clustering methods, I aim to explore the patterns between previous tournament winners as well as the teams in this year's tournament to see if there are any teams that stick out or are similar to previous winners.  
 
 
 
@@ -161,10 +161,10 @@ rect.hclust(agnes.1, k = 5, border = 2) # draw boxes around clusters
 <img src="/projects/March-Madness-Analysis_files/figure-html/unnamed-chunk-21-2.png" width="672" />
 
 
-There isn't a great "elbow" point here but 5 or 6 seems the most reasonably, I ended up choosing 5 clusters that can be seen in the dendrogram.  
-The dendrogram holds on previous winner as well as seeds 1-5 in this years tournament, we can see the left most cluster holds 3 of out 1 seeds this year and multiple other previous winners, the cluster to the right shows all teams from this years tournament implying there isn't a strong connection to previous winners, the next cluster shows Houston and Tennessee with other winners, then we have a large collection of previous winners with this years teams, and finally a cluster of just Memphis.  
+There isn't a great "elbow" point here, but 5 or 6 seems the most reasonable. I ended up choosing 5 clusters that can be seen in the dendrogram.  
+The dendrogram holds previous winners as well as seeds 1-5 in this year's tournament. We can see the leftmost cluster holds 3 of our 1 seeds this year and multiple other previous winners. The cluster to the right shows all teams from this year's tournament, implying there isn't a strong connection to previous winners. The next cluster shows Houston and Tennessee with other winners, then we have a large collection of previous winners with this year's teams, and finally a cluster of just Memphis.  
 
-We could possibly say Memphis, and the teams in cluster 2 might not have the best chances as they don't compare with other teams that have won.  
+We could possibly say Memphis and the teams in cluster 2 might not have the best chances, as they don't compare with other teams that have won.  
 
 ### Kmeans clustering
 
@@ -202,9 +202,9 @@ fviz_cluster(out.3, data = scaled.subset) +
 <img src="/projects/March-Madness-Analysis_files/figure-html/unnamed-chunk-22-3.png" width="672" />
 
 
-It appears all of the cluster 3 and 5 are teams that don't compare well with previous champions, but the other clusters contain winners for the > 5 plot.  
+It appears all of clusters 3 and 5 are teams that don't compare well with previous champions, but the other clusters contain winners for the > 5 plot.  
 
-Notably in the <= 5 seed plot, Duke, Auburn and Florida are in their own cluster with previous winners, and we see im cluster 2 st johns and memphis are will winners as well. 
+Notably, in the <= 5 seed plot, Duke, Auburn, and Florida are in their own cluster with previous winners, and we see in cluster 2 St. John's and Memphis are with winners as well. 
 
 
 ``` r
@@ -225,16 +225,16 @@ legend("bottomleft",
 ```
 
 <img src="/projects/March-Madness-Analysis_files/figure-html/unnamed-chunk-24-1.png" width="672" />
-We can see that all previous champions fall somewhere between 0 and 2 on v1, we can see notable teams like Michigan St., Auburn, Texas A&M, Tennessee, Texas Tech, Kentucky, Maryland, Alabama and the 1 seed residing in there as well as a good amount of >= 5 seeded teams like Georgia, Illinois, VCU, and others.  
+We can see that all previous champions fall somewhere between 0 and 2 on V1. We can see notable teams like Michigan St., Auburn, Texas A&M, Tennessee, Texas Tech, Kentucky, Maryland, Alabama, and the 1 seeds residing in there as well as a good amount of >= 5 seeded teams like Georgia, Illinois, VCU, and others.  
 
 
 
 ## Supervised Learning
 
-Moving on to some supervised learning techniques to help better examine every pick in this years bracket. To do this I'll look into 2 different response variables that will be the indicator of success, firstly Seed and next if the team made the final four or not. I will use all of the march madness teams from 2002-2024 to train the models and then use those models to make predictions for the 2025 teams. The same variables of interest will be used as before.  
+Moving on to some supervised learning techniques to help better examine every pick in this year's bracket. To do this I'll look into 2 different response variables that will be the indicator of success: first Seed, and next if the team made the final four or not. I will use all of the March Madness teams from 2002-2024 to train the models and then use those models to make predictions for the 2025 teams. The same variables of interest will be used as before.  
 
 
-The first model will be a Naive Bayes model, which essentially relies on using Bayes Theorem and assumes that all features of the model are independent of each other. So for this model is assumes tempo, offensive and defense efficiency, and block percentage or independent, and pick the seed/final four appearance with the highest probability given those stat lines.  
+The first model will be a Naive Bayes model, which essentially relies on using Bayes' Theorem and assumes that all features of the model are independent of each other. So for this model, it assumes tempo, offensive and defensive efficiency, and block percentage are independent, and picks the seed/final four appearance with the highest probability given those stat lines.  
 
 
 
@@ -247,7 +247,7 @@ naiveFF <- naiveBayes(as.factor(Final.Four.) ~ Raw.Tempo + Adjusted.Offensive.Ef
 ```
 
 
-Next we will use a random forest model. Random forests models are made up of decision trees, each tree "learns" by splitting based on certain features (tempo,, block %, etc), and then picks the most common outcome based on those splits. The forest part comes into play since there are hundreds of the trees and all of them are averaged out to give us predictions.  
+Next we will use a random forest model. Random forest models are made up of decision trees, each tree "learns" by splitting based on certain features (tempo, block %, etc), and then picks the most common outcome based on those splits. The forest part comes into play since there are hundreds of trees, and all of them are averaged out to give us predictions.  
 
 ``` r
 # Random Forest
@@ -257,7 +257,7 @@ rfFF <- randomForest(as.factor(Final.Four.) ~ Raw.Tempo + Adjusted.Offensive.Eff
          Adjusted.Defensive.Efficiency + BlockPct, data = pastTeams)
 ```
 
-Next a Support Vector Machine (SVM), is a model which projects the data into a higher dimensional space and finds an optimal hyperplane to separate the data into different classes.  
+Next, a Support Vector Machine (SVM) is a model which projects the data into a higher dimensional space and finds an optimal hyperplane to separate the data into different classes.  
 
 
 ``` r
@@ -346,7 +346,7 @@ confusionMatrix(preds, data25$Seed)
 ## Balanced Accuracy      0.61719   0.60938   0.62500   0.97581
 ```
 
-Looking at naive Bayes model, we can see the model's accuracy is low, although higher than randomly guessing, but really struggles at predicting the middle seeded teams. To combat this I split the teams into three groups of high, medium and bottom seeded teams and will have the Bayes model and KNN model predicted these grouping, which will hopefully share some insight into what "bubble" teams are closer to higher ranking teams or bottom teams.  
+Looking at the Naive Bayes model, we can see the model's accuracy is low, although higher than randomly guessing, but it really struggles at predicting the middle seeded teams. To combat this, I split the teams into three groups of high, medium and bottom seeded teams and will have the Bayes model and KNN model predict these groupings, which will hopefully share some insight into what "bubble" teams are closer to higher ranking teams or bottom teams.  
 
 
 
@@ -357,7 +357,7 @@ naiveSeed2 <- naiveBayes(as.factor(SeedGroup) ~ Raw.Tempo + Adjusted.Offensive.E
          Adjusted.Defensive.Efficiency + BlockPct, data = pastTeams)
 ```
 
-KNN or k'th nearest neighbor, is an algorithm which uses proximity to make classifications or predictions about the grouping of an individual points.  
+KNN, or k-nearest neighbors, is an algorithm which uses proximity to make classifications or predictions about the grouping of individual points.  
 
 
 ``` r
@@ -377,15 +377,15 @@ knnSeed <- knn(train = train_X, test = test_X, cl = train_Y, k = 4)
 
 
 
-Looking back at some of my picks the data did not support:  
-Lipscomb beating Iowa state, all models and clustering had Lipscomb as a bottom tier team and Iowa St. as a top team if not a 1 seed.  
-Uconn snuck into some of the models top tiers while Oklahoma appeared nothing but average, Uconn was the better team and I picked off who I didn't want to win it all again, although the teams were probably pretty well matched.  
+Looking back at some of my picks that the data did not support:  
+Lipscomb beating Iowa State: most models and clustering had Lipscomb as a bottom tier team and Iowa St. as a top team if not a 1 seed.  
+UConn snuck into some of the models' top tiers while Oklahoma appeared nothing but average. UConn was the better team, and I picked off who I didn't want to win it all again, although the teams were probably pretty well matched.  
 
-Grand Canyon over Maryland, the models were accurate predicting grand canyon as a 13 seed and a bottom/middle team, while Maryland looked comparable to previous winners and was predicted high in seeding. This was nothing more of a recency bias pick and I didn't believe in Maryland after watching them lose to that team up north in the B1G tournament.  
-2 of the models predicted Arkansas as a 5 seed, although a middle seeded team, but they over predicted Kansas as well.  
-picking McNeese and Troy to win was nothing more than expecting madness, those choices were not supported here.  
+Grand Canyon over Maryland: the models were accurate in predicting Grand Canyon as a 13 seed and a bottom/middle team, while Maryland looked comparable to previous winners and was predicted high in seeding. This was nothing more than a recency bias pick, and I didn't believe in Maryland after watching them lose to that team up north in the B1G tournament.  
+2 of the models predicted Arkansas as a 5 seed, although a middle seeded team, but they overpredicted Kansas as well.  
+Picking McNeese and Troy to win was nothing more than expecting madness. Those choices were not supported here.  
 
-As for the final four, i predicted Florida and duke, which which predicted to make it except SVM had Florida out of it, but everything here showed these 1 seeds were some of the best we've seen since 2002 so they should have made it, i still like my picks of Tennessee and Michigan State to make it and Tennessee was even predicted to reach final four in the Bayes model. As for the champion, it appears Duke was the best team ratings wise, but for some reason i liked Florida more and luckily i picked them.  
+As for the final four, I predicted Florida and Duke, which were predicted to make it, except SVM had Florida out of it, but everything here showed these 1 seeds were some of the best we've seen since 2002, so they should have made it. I still like my picks of Tennessee and Michigan State to make it, and Tennessee was even predicted to reach the final four in the Bayes model. As for the champion, it appears Duke was the best team ratings wise, but for some reason I liked Florida more, and luckily I picked them.  
 These predictions can be seen in the table below.  
 
 
