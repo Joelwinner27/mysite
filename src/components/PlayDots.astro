@@ -14,7 +14,7 @@
 
 <script>
   import { answerOf, askAbout, askSearch, dotsSQL, fromParams, NARROW, postFor, spanOf, toParams, type Ask } from "../lib/ask";
-  import { dataRoom, getTeams, query } from "../lib/db";
+  import { dataRoom, getTeams, query, warm, warmPlays } from "../lib/db";
   import { clockOf, onBoard, playSQL, situation, toGame, type DbPlay, type Pick, type Team } from "../lib/film";
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -117,6 +117,7 @@
     const old = mode === "dots" ? view : null, from = old ? old.dots[old.cur]?.p ?? on?.db ?? null : on?.db ?? null;
     const job = ++busy, sql = dotsSQL(ask, narrow, $("tv").clientWidth < 600 ? 600 : 1500, from), span = spanOf(narrow);
     askB.disabled = sorting = true; if (old) point(-1);
+    if (span === spanOf(ask.narrow) && ask.key) warmPlays();
     waiting(old ? `Sorting the film ${span}.` : `Looking through the film ${span}. The first time takes a few seconds.`);
     try {
       const teams = await getTeams(), rows = await query(sql, 1500), link = await dataRoom(sql);
@@ -225,6 +226,18 @@
     else if (auto && search) { stop(); auto = false; open(search, search.narrow, "replace"); }
     else if (e instanceof CustomEvent && e.detail && document.querySelector("#q:hover, #q-acts:hover, #q-ask:focus-visible")) { stop(); window.dispatchEvent(new CustomEvent("tv:show", { detail: on })); }
   }, true);
+
+  // ---------- a head start ----------
+  // Pointing at a question for a moment starts getting its plays. On a computer the database itself starts once the page
+  // settles, but not on a phone or with data saver on: it's 9 MB they may never use.
+  const saver = (navigator as any).connection?.saveData, asks = "#q-ask, #trail-tree button";
+  let dwell = 0;
+  document.addEventListener("pointerover", (e) => { clearTimeout(dwell); if (!saver && e.pointerType !== "touch" && (e.target as Element).closest(asks)) dwell = window.setTimeout(warmPlays, 120); });
+  document.addEventListener("focusin", (e) => { if ((e.target as Element).closest(asks)) warm(); });
+  if (!saver && matchMedia("(hover: hover) and (min-width: 861px)").matches) {
+    const soon = () => setTimeout(warm, 1500);
+    if (document.readyState === "complete") soon(); else addEventListener("load", soon);
+  }
 
   // ---------- after a search ----------
   const asDots = document.getElementById("as-dots") as HTMLButtonElement | null;

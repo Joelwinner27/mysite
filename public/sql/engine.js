@@ -4,17 +4,20 @@
 //  - file addresses are looked up once (skipping Hugging Face's redirect) and refreshed hourly
 //  - per-season tables use their season=YYYY/ folders so filtered seasons are skipped
 //  - results stream in batches; only the first maxRows rows are kept
+//  - preload() gets several seasons at the same time, before a query asks (a query gets them one after another)
 const BASE = "https://huggingface.co/datasets/Joelwin18/sports-data/resolve/main";
 const WASM = "1.33.1-dev57.0";
 
 let started = null;
 
 export function engine() {
-  if (!started) started = boot();
+  if (!started) started = boot().catch((e) => { started = null; throw e; }); // (a failed start can be tried again)
   return started;
 }
 
 async function boot() {
+  const listing = fetch(`${BASE}/catalog.json`).then((r) => r.json());
+  listing.catch(() => {}); // (reported below, where it's needed)
   const duckdb = await import(`https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@${WASM}/+esm`);
   const bundle = await duckdb.selectBundle(duckdb.getJsDelivrBundles());
   const workerUrl = URL.createObjectURL(new Blob([`importScripts("${bundle.mainWorker}");`], { type: "text/javascript" }));
@@ -22,11 +25,11 @@ async function boot() {
   await db.instantiate(bundle.mainModule, bundle.pthreadWorker);
   URL.revokeObjectURL(workerUrl);
   const conn = await db.connect();
-  const catalog = await (await fetch(`${BASE}/catalog.json`)).json();
+  const catalog = await listing;
   for (const schema of Object.keys(catalog.schemas)) await conn.query(`create schema if not exists ${schema}`);
   const HTTP = duckdb.DuckDBDataProtocol.HTTP;
 
-  const prepared = new Map();
+  const prepared = new Map(), loading = new Map(), held = new Set(); // held: files already here in full
   async function direct(f) {
     try {
       const r = await fetch(`${BASE}/${f}`, { method: "HEAD" });
@@ -42,17 +45,34 @@ async function boot() {
       const t = catalog.schemas[schema]?.[name];
       const id = `${schema}.${name}`;
       if (!t) continue;
+      await loading.get(id);
+      const urls = t.files.filter((f) => !held.has(f));
       if ((prepared.get(id) ?? 0) < Date.now() + 5 * 60e3) {
-        const found = await Promise.all(t.files.map(direct));
-        await Promise.all(t.files.map((f, i) => db.registerFileURL(f, found[i].url, HTTP, false)));
+        const found = await Promise.all(urls.map(direct));
+        await Promise.all(urls.map((f, i) => db.registerFileURL(f, found[i].url, HTTP, false)));
         prepared.set(id, Math.min(...found.map((d) => d.exp)));
       }
-      const files = t.files.map((f) => `'${f}'`).join(", ");
+      // DuckDB opens the first file to learn the columns, so start with one that's here
+      const order = held.size ? [...t.files].sort((a, b) => held.has(b) - held.has(a)) : t.files;
+      const files = order.map((f) => `'${f}'`).join(", ");
       const part = t.partition_by;
       const type = part && t.columns.find((c) => c.name === part)?.type;
       const opts = part ? `, hive_partitioning = true, hive_types = {'${part}': '${type ?? "INTEGER"}'}` : "";
       await conn.query(`create or replace view ${id} as select * from read_parquet([${files}]${opts})`);
     }
+  }
+
+  // Get a table's files for these seasons, all at once. If any of it fails, queries read them the usual way.
+  function preload(id, from) {
+    const [schema, name] = id.split("."), t = catalog.schemas[schema]?.[name];
+    if (!t || prepared.has(id)) return Promise.resolve();
+    if (!loading.has(id)) loading.set(id, Promise.all(t.files.filter((f) => Number(f.match(/season=(\d+)/)?.[1]) >= from).map(async (f) => {
+      const r = await fetch(`${BASE}/${f}`);
+      if (!r.ok) return;
+      await db.registerFileBuffer(f, new Uint8Array(await r.arrayBuffer()));
+      held.add(f);
+    })).catch(() => {}));
+    return loading.get(id);
   }
 
   // One query at a time on the shared connection; cells wait their turn.
@@ -81,7 +101,7 @@ async function boot() {
     return job;
   }
 
-  return { run, catalog };
+  return { run, preload, catalog };
 }
 
 // Arrow values to plain JS: numbers stay numbers, dates become ISO strings.
