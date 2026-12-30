@@ -1,0 +1,91 @@
+---
+// The Pi line board on the projects page: the real screen inside a TV drawn in chalk, and how it's hooked up.
+import { arrow, stroke } from "../../lib/chalk";
+const page = "/projects/pi-scoreboard/";
+// the set: four sides that overshoot a little at the corners, then two feet
+const tv = [
+  stroke(-0.6, 1, 100.8, 0.4, 3, 0.5), stroke(99.8, -1, 99.5, 101, 5, 0.5), stroke(101, 99.6, -0.8, 100, 8, 0.5), stroke(0.4, 101, 0.2, -1.2, 11, 0.5),
+].join(" ");
+const feet = `${stroke(120, 0, 96, 30, 4, 1.5)} ${stroke(580, 0, 606, 30, 6, 1.5)}`;
+const right = arrow(4, 11, 68, 11, 0.06);
+---
+<section class="pi" aria-labelledby="pi-h">
+  <div class="set">
+    <a class="tv" href={page}>
+      <img src="/projects/pi-scoreboard/nfl-board.png" width="1280" height="720" alt="The board on a Sunday: four live NFL games on the left and five coming up on the right, each with its spread, total and moneyline." />
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d={tv} /></svg>
+    </a>
+    <svg class="feet" viewBox="0 0 700 34" aria-hidden="true"><path d={feet} /></svg>
+  </div>
+
+  <div class="words">
+    <h2 id="pi-h"><a href={page}>Pi line board</a></h2>
+    <p>The kind of board a sportsbook has on the wall, for the NFL and college football. It runs all day on an old TV.</p>
+    <p class="note"><svg viewBox="0 0 60 40" aria-hidden="true"><path d={arrow(56, 10, 5, 26, 0.2)} /></svg>Left to right: score,<br />spread, total, moneyline</p>
+    <ul>
+      <li>Marks who covered when a game ends</li>
+      <li>Opens any game full screen, with the ball on the field</li>
+      <li>Shows the NFL fantasy leaders</li>
+    </ul>
+    <p class="links"><a href="https://joelwinner27.github.io/pi-scoreboard/LineBoard.html">Try it</a><a href={page}>How it's built</a><a href="https://github.com/Joelwinner27/pi-scoreboard">Code</a></p>
+  </div>
+
+  <div class="hookup">
+    <h3>How it's hooked up</h3>
+    <div class="wires">
+      <span>ESPN</span><svg viewBox="0 0 76 22" aria-hidden="true"><path d={right} /></svg>
+      <span class="box">Raspberry Pi</span><svg viewBox="0 0 76 22" aria-hidden="true"><path d={right} /></svg>
+      <span>Old TV</span>
+      <svg class="up" viewBox="0 0 22 40" aria-hidden="true"><path d={arrow(11, 38, 11, 4, 0.06)} /></svg>
+      <span class="phone">Your phone <i>The remote. Scan the code on the TV.</i></span>
+    </div>
+    <p class="gray">If ESPN goes down or the power cuts out, it comes back on its own.</p>
+  </div>
+</section>
+
+<style>
+  .pi { display: grid; grid-template-columns: minmax(0, 700px) minmax(0, 1fr); gap: 0 64px; align-items: start; }
+  svg { overflow: visible; filter: url(#dust); }
+  path { fill: none; stroke: var(--color-ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+
+  .tv { position: relative; display: block; padding: 14px; }
+  .tv img { display: block; width: 100%; height: auto; }
+  .tv svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .tv:hover path { stroke: var(--color-press); }
+  .feet { display: block; width: 100%; margin-top: 1px; }
+
+  .words { padding-top: 6px; }
+  h2 { font-size: 27px; line-height: 1.3; font-weight: 600; }
+  h2 a:hover { color: var(--color-press); }
+  .words > p { margin-top: 8px; color: var(--color-ink-soft); }
+  .words .note { position: relative; margin: 26px 0 0 22px; font-size: 16px; line-height: 1.4; font-style: italic; color: var(--color-answer); transform: rotate(-1.6deg); }
+  .note svg { position: absolute; left: -72px; top: 2px; width: 60px; } .note path { stroke: var(--color-answer); }
+  ul { margin: 28px 0 0 8px; display: grid; gap: 7px; }
+  li { position: relative; padding-left: 17px; } li::before { content: "–"; position: absolute; left: 0; }
+  .words .links { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 30px 0 0 4px; }
+  .links a { color: var(--color-ink); border-bottom: 1.5px dashed var(--color-rule); }
+  .links a:hover { color: var(--color-press); border-color: var(--color-press); }
+
+  .hookup { grid-column: 1 / -1; margin: 40px 0 0 34px; }
+  h3 { font-size: 21px; font-weight: 400; color: var(--color-press); }
+  .wires { display: grid; grid-template-columns: max-content 84px max-content 84px max-content; justify-items: center; align-items: center; gap: 6px 16px; width: max-content; max-width: 100%; margin: 16px 0 0 10px; font-size: 19px; }
+  .wires svg { width: 100%; }
+  .wires .box { font-weight: 600; }
+  .wires .up { grid-column: 3; width: 20px; margin-top: 4px; }
+  .wires .phone { grid-column: 3; position: relative; white-space: nowrap; }
+  .phone i { position: absolute; left: calc(100% + 18px); top: 2px; font-size: 15px; color: var(--color-answer); transform: rotate(-1deg); }
+  .gray { margin: 26px 0 0 4px; font-size: 16px; color: var(--color-muted); }
+
+  @media (max-width: 960px) {
+    .pi { grid-template-columns: minmax(0, 1fr); }
+    .words { padding-top: 22px; max-width: 560px; }
+    .note svg { display: none; } .words .note { margin: 18px 0 0 6px; } ul { margin-top: 20px; }
+    .hookup { margin-left: 0; }
+  }
+  @media (max-width: 640px) {
+    .tv { padding: 8px; }
+    .wires { grid-template-columns: max-content minmax(24px, 48px) max-content minmax(24px, 48px) max-content; gap: 6px 10px; margin-left: 0; font-size: 17px; }
+    .phone i { position: static; display: block; margin-top: 4px; width: 160px; white-space: normal; text-align: center; font-size: 15px; line-height: 1.35; }
+    .wires .phone { text-align: center; } .phone i { margin-inline: -28px; }
+  }
+</style>
