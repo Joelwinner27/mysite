@@ -1,0 +1,31 @@
+---
+// Park factors on the projects page: two outfield walls from the same home plate, and one ball that lands between them.
+// Walls follow the posted distances, in feet, at each angle off center field (left is negative).
+import { stroke } from "../../lib/chalk";
+const page = "/analysis/mlb_park_factors_analysis/";
+const at = (deg: number, ft: number) => [168 + Math.sin((deg * Math.PI) / 180) * ft * 0.62, 280 - Math.cos((deg * Math.PI) / 180) * ft * 0.62];
+const wall = (pts: number[][]) => pts.slice(1).map((p, i) => { const [a, b] = at(pts[i][0], pts[i][1]), [c, d] = at(p[0], p[1]); return stroke(a, b, c, d, i + 3, 0.8); }).join(" ");
+const coors = wall([[-45, 347], [-34, 370], [-22, 390], [-8, 408], [4, 415], [14, 400], [24, 375], [35, 360], [45, 350]]);
+const fenway = wall([[-45, 310], [-19, 379], [-2, 390], [7, 420], [18, 380], [34, 360], [41, 322], [45, 302]]);
+const foul = [-45, 45].map((d, i) => { const [x, y] = at(d, 350); return stroke(168, 280, x, y, i + 6, 1); }).join(" ");
+const base = at(-45, 90), second = at(0, 127), third = at(45, 90);
+const infield = `${stroke(base[0], base[1], second[0], second[1], 2, 0.8)} ${stroke(second[0], second[1], third[0], third[1], 5, 0.8)}`;
+const [bx, by] = at(42.5, 334);
+---
+<section class="proj" id="park-factors">
+  <a class="pic" href={page} aria-label="Park factors">
+    <svg viewBox="0 0 460 290" aria-hidden="true">
+      <path class="c faint" d={`${foul} ${infield}`} />
+      <path class="c faint" d={fenway} />
+      <path class="c" d={coors} />
+      <path class="c red dash" d={`M168 280 Q ${bx - 22} ${by + 8} ${bx} ${by}`} />
+      <circle class="ball" cx={bx} cy={by} r="5" />
+      <text x="2" y="66">Coors</text><text class="gray" x="80" y="112">Fenway</text>
+      <text class="note" x="330" y="150" transform="rotate(-2 330 150)">Gone at Fenway,</text>
+      <text class="note" x="330" y="174" transform="rotate(-2 330 174)">not at Coors</text>
+    </svg>
+  </a>
+  <h2><a href={page}>Park factors</a></h2>
+  <p>The same batted balls, simulated in every MLB park. Does Coors Field really play different?</p>
+  <p class="links"><a href={page}>Read it</a></p>
+</section>

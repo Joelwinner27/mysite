@@ -1,13 +1,48 @@
 ---
+// An incomplete pass, drawn up on the board: the ball went one way, the receiver went the other.
 import Base from "../layouts/Base.astro";
+import Dust from "../components/Dust.astro";
+import { arrow, loop, stroke } from "../lib/chalk";
+const o = (x: number, y: number, seed: number) => ({ d: loop(26, 26, seed), t: `translate(${x - 13} ${y - 13})` });
+const line = [230, 262, 294, 326, 358].map((x, i) => o(x, 238, i + 2)); // the offensive line
+const men = [...line, o(294, 284, 9), o(96, 238, 11)]; // the quarterback and the receiver
+const x = [stroke(478, 62, 506, 90, 3, 1.5), stroke(506, 61, 479, 91, 5, 1.5)].join(" ");
+const links = [["The board", "/board/"], ["Ratings", "/ratings/"], ["Data", "/data/"], ["Projects", "/projects/"]];
 ---
 <Base title="Page not found">
-  <section class="mx-auto flex max-w-3xl flex-col items-center px-6 pt-20 pb-24 text-center">
-    <p class="kicker text-muted">404 · incomplete pass</p>
-    <h1 class="mt-4 text-5xl font-semibold text-press chalk-glow sm:text-6xl">Nothing here</h1>
-    <p class="mt-6 max-w-[560px] text-lg text-ink-soft">
-      This page doesn’t exist, or it’s still being rebuilt for the new board.
-    </p>
-    <a href="/board/" class="mt-10 rounded-full bg-ink px-4 py-2 text-base font-medium text-paper transition-colors duration-300 ease-base hover:bg-press">← back to the board</a>
+  <Dust />
+  <section class="lost">
+    <h1>Incomplete</h1>
+    <p class="say">There's no page at this address.</p>
+    <svg class="play" viewBox="0 0 600 310" role="img" aria-label="A football play drawn in chalk. The receiver breaks one way and the pass lands on the other side of the field.">
+      <g class="cl">
+        <path class="faint" d={stroke(20, 216, 580, 214, 4, 1.5)} />
+        {men.map((m) => <path d={m.d} transform={m.t} />)}
+        <path d={`${stroke(96, 222, 97, 112, 6, 1.5)} ${arrow(97, 112, 204, 62, 0.12)}`} />
+        <path class="pass" d="M307 274 C331 249 402 172 474 93" />
+        <path class="red" d={x} />
+      </g>
+      <text x="214" y="58">The board</text>
+      <text class="red" x="492" y="42" text-anchor="middle">You're here</text>
+    </svg>
+    <p class="go">Try one of these: {links.map(([label, href]) => <a href={href}>{label}</a>)}</p>
   </section>
 </Base>
+
+<style>
+  .lost { max-width: 720px; margin: 0 auto; padding: 28px 24px 48px; }
+  h1 { width: max-content; font-size: 44px; line-height: 1.15; font-weight: 600; color: var(--color-ink); transform: rotate(-0.8deg); filter: url(#dust); }
+  .say { margin-top: 12px; font-size: 20px; color: var(--color-ink-soft); }
+  .play { display: block; width: 100%; max-width: 600px; margin-top: 26px; overflow: visible; font-family: Rubik, sans-serif; }
+  .cl { filter: url(#dust); }
+  .play path { fill: none; stroke: var(--color-ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .play .faint { stroke: var(--color-muted); stroke-width: 1.6; }
+  .play .pass { stroke-dasharray: 9 10; }
+  .play path.red { stroke: var(--color-answer); stroke-width: 3; }
+  .play text { fill: var(--color-ink); font-size: 19px; }
+  .play text.red { fill: var(--color-answer); font-style: italic; }
+  .go { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 30px; font-size: 18px; color: var(--color-ink-soft); }
+  .go a { color: var(--color-ink); text-decoration: underline; text-decoration-color: var(--color-muted); text-underline-offset: 4px; }
+  .go a:hover { color: var(--color-press); text-decoration-color: var(--color-press); }
+  @media (max-width: 640px) { h1 { font-size: 34px; } .say { font-size: 18px; } .play text { font-size: 26px; } }
+</style>

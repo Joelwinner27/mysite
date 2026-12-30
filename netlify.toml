@@ -74,11 +74,6 @@ to = "/analysis/"
 status = 301
 
 [[redirects]]
-from = "/Joel-Resume-website%20.pdf"
-to = "/Joel-Resume.pdf"
-status = 301
-
-[[redirects]]
 from = "/about-us/*"
 to = "/about/"
 status = 301
@@ -87,12 +82,6 @@ status = 301
 from = "/about-hugo/*"
 to = "/about/"
 status = 301
-
-# The résumé page is hidden for now (src/pages/_resume.astro); send it home until it's back
-[[redirects]]
-from = "/resume/"
-to = "/"
-status = 302
 
 # While the site is rebuilt as the chalkboard (2026-12), only finished posts and projects are built.
 # Old links to the rest land on the home page. These only fire when no page exists at the path,

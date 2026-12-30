@@ -1,11 +1,10 @@
 # joelwinner.org
 
-Résumé, sports analytics write ups and projects. Built with [Astro](https://astro.build) and Tailwind, deployed on Netlify.
+Sports analytics write ups and projects. Built with [Astro](https://astro.build) and Tailwind, deployed on Netlify.
 
 - `src/content/analysis/*.md`: posts. `type` is `quick-hit`, `analysis` or `deep-dive`
 - `src/content/projects/*.md`: things I've built
-- `src/pages/resume.astro`: the web résumé (keep it in sync with the PDF in `public/`)
-- `public/`: résumé PDF, images, and charts rendered from R
+- `public/`: images, and charts rendered from R
 - `analysis/`: the original R Markdown sources
 - `docs/quick-hit-template.md`: copy this to start a new post
 - `pipeline/`: builds the queryable sports database (raw and clean NFL tables from nflverse). See `pipeline/README.md`, and `pipeline/BUILD-LOG.md` for how it was built

@@ -1,0 +1,25 @@
+---
+// March Madness on the projects page: the 2025 Final Four, bracket and winner.
+import { loop, stroke } from "../../lib/chalk";
+const page = "/analysis/march-madness-analysis/";
+const lines = [
+  stroke(8, 52, 140, 51, 2, 1.2), stroke(8, 122, 140, 123, 3, 1.2), stroke(140, 50, 141, 124, 4, 1.2), stroke(141, 87, 262, 86, 5, 1.2),
+  stroke(8, 192, 140, 191, 6, 1.2), stroke(8, 262, 140, 263, 7, 1.2), stroke(140, 190, 139, 264, 8, 1.2), stroke(140, 227, 262, 228, 9, 1.2),
+  stroke(262, 85, 263, 229, 10, 1.2), stroke(263, 157, 300, 156, 11, 1.2),
+].join(" ");
+---
+<section class="proj" id="march-madness">
+  <a class="pic" href={page} aria-label="March Madness">
+    <svg viewBox="0 0 460 290" aria-hidden="true">
+      <path class="c" d={lines} />
+      <path class="c red" d={loop(124, 50, 4)} transform="translate(306 131)" />
+      <text x="14" y="42">Auburn</text><text x="14" y="112">Florida</text><text x="14" y="182">Houston</text><text x="14" y="252">Duke</text>
+      <text x="152" y="77">Florida</text><text x="152" y="217">Houston</text>
+      <text class="big" x="368" y="164" text-anchor="middle">Florida</text>
+      <text class="note" x="296" y="262" transform="rotate(-2 296 262)">All four were 1 seeds</text>
+    </svg>
+  </a>
+  <h2><a href={page}>March Madness</a></h2>
+  <p>What a champion looks like before the tournament, and models that try to call the 2025 bracket.</p>
+  <p class="links"><a href={page}>Read it</a></p>
+</section>

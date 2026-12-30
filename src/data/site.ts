@@ -4,9 +4,8 @@ export const site = {
   name: "Joel Winner",
   title: "Joel Winner · Sports analytics and data work",
   description:
-    "Joel Winner is an analyst and Ohio State statistics graduate. Sports analytics write ups, quick hits after big games, projects and résumé.",
+    "Joel Winner's sports analytics site: NFL and college playoff power ratings, posts that show all the math, and every NFL play since 1999 to watch or query yourself.",
   email: "Joelwinner.127@gmail.com",
-  resume: "/Joel-Resume.pdf",
   // X handle without the @. Leave empty to hide the follow button.
   x: "",
   links: {
@@ -18,18 +17,20 @@ export const site = {
 // What the site builds while it is rebuilt as the chalkboard. Anything else is left out of the build and its
 // old link forwards to the home page (netlify.toml). Add an id here to bring it back.
 export const shown = {
-  analysis: ["first-touchdown", "go-for-two", "football-states"],
+  analysis: ["first-touchdown", "go-for-two", "football-states", "march-madness-analysis", "mlb_park_factors_analysis"],
   projects: ["pi-scoreboard"],
 };
+// College projects, kept as they were inside the chalk layout. Drawn on the projects page.
+export const college = ["march-madness-analysis", "mlb_park_factors_analysis"];
 // Does this post have a page right now? Links to a post check this first. (The ratings page is always there.)
 export const hasPage = (href: string) => href.startsWith("/ratings/") || shown.analysis.some((id) => href === `/analysis/${id}/`);
 
 export const nav = [
-  { label: "board", href: "/board/" },
-  { label: "ratings", href: "/ratings/" },
-  { label: "data", href: "/data/" },
-  { label: "projects", href: "/projects/" },
-  { label: "about", href: "/about/", footer: true }, // (no room up top on a phone: the footer has it there)
+  { label: "Board", href: "/board/" },
+  { label: "Ratings", href: "/ratings/" },
+  { label: "Data", href: "/data/" },
+  { label: "Projects", href: "/projects/" },
+  { label: "About", href: "/about/", footer: true }, // (no room up top on a phone: the footer has it there)
 ];
 
 export const typeLabel: Record<CollectionEntry<"analysis">["data"]["type"], string> = {
