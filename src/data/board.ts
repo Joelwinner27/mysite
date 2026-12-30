@@ -15,7 +15,7 @@ export const board: BoardNode[] = [
       {
         n: "Models",
         c: [
-          { n: "Power ratings", c: [{ n: "Least squares" }] },
+          { n: "Power ratings", c: [{ n: "Least squares", href: "/ratings/" }] },
           {
             n: "Common bets",
             c: [
@@ -35,7 +35,7 @@ export const board: BoardNode[] = [
       },
     ],
   },
-  { n: "CFB", c: [{ n: "Models", c: [{ n: "Power ratings + playoff odds" }] }, { n: "Analytics", c: [{ n: "Michigan vs Indiana" }] }] },
+  { n: "CFB", c: [{ n: "Models", c: [{ n: "Power ratings + playoff odds", href: "/ratings/#college" }] }, { n: "Analytics", c: [{ n: "Michigan vs Indiana" }] }] },
   { n: "CBB", c: [{ n: "What does a champion look like?" }, { n: "KenPom's top 50, before games count" }] },
   { n: "MLB", c: [{ n: "Does Coors Field really play different?" }] },
 ];

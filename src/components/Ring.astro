@@ -1,0 +1,14 @@
+---
+// Something circled in chalk.
+import { loop } from "../lib/chalk";
+interface Props { seed?: number; tone?: "red" | "yellow" | "white" }
+const { seed = 1, tone = "red" } = Astro.props;
+---
+<span class={`circled ${tone}`}><slot /><svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d={loop(100, 40, seed)} /></svg></span>
+<style>
+  .circled { position: relative; display: inline-block; white-space: nowrap; }
+  svg { position: absolute; left: -13px; top: -7px; width: calc(100% + 26px); height: calc(100% + 14px); overflow: visible; pointer-events: none; filter: url(#dust); }
+  path { fill: none; stroke: var(--color-answer); stroke-width: 2.2; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+  .yellow path { stroke: var(--color-press); }
+  .white path { stroke: var(--color-ink); }
+</style>

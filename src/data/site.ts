@@ -21,8 +21,8 @@ export const shown = {
   analysis: ["first-touchdown", "go-for-two"],
   projects: ["pi-scoreboard"],
 };
-// Does this post have a page right now? Links to a post check this first.
-export const hasPage = (href: string) => shown.analysis.some((id) => href === `/analysis/${id}/`);
+// Does this post have a page right now? Links to a post check this first. (The ratings page is always there.)
+export const hasPage = (href: string) => href.startsWith("/ratings/") || shown.analysis.some((id) => href === `/analysis/${id}/`);
 
 export const nav = [
   { label: "board", href: "/board/" },
