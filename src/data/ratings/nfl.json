@@ -1,7 +1,7 @@
 {
  "league": "nfl",
  "season": 2026,
- "updated": "2026-12-29T06:02:08-0500",
+ "updated": "2026-12-30T06:03:08-0500",
  "through": {
   "stype": 2,
   "week": 16
@@ -413,7 +413,7 @@
    "away_name": "Ravens",
    "model": -9.5,
    "home_wp": 0.792,
-   "vegas": -8.5
+   "vegas": -10.5
   },
   {
    "id": "401873160",
@@ -427,7 +427,7 @@
    "away_name": "Commanders",
    "model": -12.4,
    "home_wp": 0.856,
-   "vegas": -7.0
+   "vegas": -6.5
   },
   {
    "id": "401873158",
@@ -441,7 +441,7 @@
    "away_name": "Chiefs",
    "model": 13.1,
    "home_wp": 0.132,
-   "vegas": 7.0
+   "vegas": 7.5
   },
   {
    "id": "401873164",
@@ -483,7 +483,7 @@
    "away_name": "Giants",
    "model": -1.3,
    "home_wp": 0.543,
-   "vegas": -3.0
+   "vegas": -3.5
   },
   {
    "id": "401873166",
@@ -497,7 +497,7 @@
    "away_name": "Steelers",
    "model": 7.1,
    "home_wp": 0.273,
-   "vegas": 1.5
+   "vegas": 2.5
   },
   {
    "id": "401873161",
@@ -553,7 +553,7 @@
    "away_name": "Seahawks",
    "model": 2.3,
    "home_wp": 0.421,
-   "vegas": 3.0
+   "vegas": 3.5
   },
   {
    "id": "401873168",
@@ -567,7 +567,7 @@
    "away_name": "Raiders",
    "model": 5.8,
    "home_wp": 0.309,
-   "vegas": 5.5
+   "vegas": 6.0
   },
   {
    "id": "401873169",
@@ -581,7 +581,7 @@
    "away_name": "Lions",
    "model": -3.0,
    "home_wp": 0.602,
-   "vegas": -4.5
+   "vegas": -5.5
   },
   {
    "id": "401873170",
@@ -595,7 +595,7 @@
    "away_name": "Eagles",
    "model": -17.9,
    "home_wp": 0.936,
-   "vegas": -17.5
+   "vegas": -16.5
   },
   {
    "id": "401873157",
@@ -609,7 +609,7 @@
    "away_name": "Broncos",
    "model": 1.3,
    "home_wp": 0.457,
-   "vegas": 3.0
+   "vegas": 2.5
   },
   {
    "id": "401873171",
