@@ -1,7 +1,7 @@
 {
  "league": "nfl",
  "season": 2026,
- "updated": "2026-12-30T06:03:08-0500",
+ "updated": "2026-12-31T06:02:07-0500",
  "through": {
   "stype": 2,
   "week": 16
@@ -413,7 +413,7 @@
    "away_name": "Ravens",
    "model": -9.5,
    "home_wp": 0.792,
-   "vegas": -10.5
+   "vegas": -11.5
   },
   {
    "id": "401873160",
@@ -455,7 +455,7 @@
    "away_name": "Saints",
    "model": 1.0,
    "home_wp": 0.465,
-   "vegas": 3.0
+   "vegas": 2.5
   },
   {
    "id": "401873162",
@@ -469,7 +469,7 @@
    "away_name": "Colts",
    "model": -6.5,
    "home_wp": 0.709,
-   "vegas": -4.5
+   "vegas": -6.0
   },
   {
    "id": "401873165",
@@ -483,7 +483,7 @@
    "away_name": "Giants",
    "model": -1.3,
    "home_wp": 0.543,
-   "vegas": -3.5
+   "vegas": -3.0
   },
   {
    "id": "401873166",
@@ -511,7 +511,7 @@
    "away_name": "Bills",
    "model": 16.2,
    "home_wp": 0.083,
-   "vegas": 17.5
+   "vegas": 15.5
   },
   {
    "id": "401873163",
